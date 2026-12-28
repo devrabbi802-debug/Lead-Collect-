@@ -1,0 +1,21 @@
+{
+  "name": "maplead",
+  "version": "1.0.0",
+  "description": "MapLead — Google Maps lead extractor Chrome extension with website enrichment and Excel export.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:e2e": "node tests/e2e.mjs"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "linkedom": "^0.18.15",
+    "playwright-core": "^1.66.1"
+  }
+}

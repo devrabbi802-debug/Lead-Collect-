@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>MapLead — Google Maps Lead Extractor</title>
+  <link rel="icon" type="image/png" href="icons/icon32.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-5.6 7-11.5A7 7 0 1 0 5 9.5C5 15.4 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.4"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5h2.8l1.4 4.2-2.1 1.5a14.4 14.4 0 0 0 6.1 6.1l1.5-2.1 4.2 1.4v2.8a2 2 0 0 1-2.2 2A16.8 16.8 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7.5 8 6 8-6"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 5-5 4 4 2.5-2.5L20 17"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8L12 3.5Z"/></symbol>
+    <symbol id="i-sheet" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M4 9h16M4 15h16M10 3v18"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 3 20h18L12 4Z"/><path d="M12 10v4.5M12 17.2v.2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.2"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 5h5v5M19 5l-8 8M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14m0 0-5-5m5 5-5 5"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5m0 0 5-5m-5 5 5 5"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 1 1 4 2.2c-.9.6-1.5 1.1-1.5 2.2M12 17v.2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 13h9.4l.8-13M10 11v5M14 11v5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-2.5 2.5 2.5 2.5M14 9l2 2"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M4 4l16 16M9.8 6.3A9.7 9.7 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-2.7 3.3M6.2 7.6A16 16 0 0 0 2.5 12s3.5 6 9.5 6c1.2 0 2.3-.2 3.3-.6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 5.2a3.2 3.2 0 0 1 0 6.1M17 14.5a5.5 5.5 0 0 1 4 5.5"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+  </svg>
+
+  <div class="page-bg" aria-hidden="true">
+    <span class="bg-blob blob-1"></span>
+    <span class="bg-blob blob-2"></span>
+    <span class="bg-grid"></span>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <a class="brand" href="#top" aria-label="MapLead home">
+          <img src="icons/icon48.png" alt="" width="36" height="36">
+          <span class="brand-name">MapLead</span>
+        </a>
+        <span class="brand-pill">Google Maps <span aria-hidden="true">→</span> Excel</span>
+      </div>
+      <div class="topbar-actions">
+        <span class="save-state" id="saveState"><i></i><span id="saveStateText">Saved locally</span></span>
+        <button class="btn ghost small" id="helpBtn" type="button">
+          <svg class="icon"><use href="#i-help"/></svg> How it works
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page" id="top">
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-dot"></span> Local lead research, without the busywork</div>
+        <h1 id="heroTitle">Turn Google Maps into a <em>clean lead list.</em></h1>
+        <p class="hero-sub">
+          Search any category and location. MapLead reads the real public listings, pulls phone, website, email, logo and company description, then hands you a ready-to-use Excel file.
+        </p>
+        <p class="hero-sub bn">ক্যাটাগরি আর লোকেশন দিন — বাকি কাজটা MapLead করে দেবে।</p>
+        <div class="hero-chips">
+          <span><svg class="icon"><use href="#i-check"/></svg> No API key needed for Maps mode</span>
+          <span><svg class="icon"><use href="#i-check"/></svg> Real public data only</span>
+          <span><svg class="icon"><use href="#i-check"/></svg> Logos embedded in Excel</span>
+        </div>
+      </div>
+      <aside class="hero-board" aria-label="How MapLead works">
+        <div class="hero-board-head">
+          <span class="live-dot"></span>
+          <span>Your lead pipeline</span>
+          <span class="hero-board-tag">3 steps</span>
+        </div>
+        <div class="pipe-row">
+          <span class="pipe-num">01</span>
+          <div class="pipe-text"><b>Search</b><small>Category + location on Google Maps</small></div>
+          <span class="pipe-tag">Maps / Places</span>
+        </div>
+        <div class="pipe-row">
+          <span class="pipe-num">02</span>
+          <div class="pipe-text"><b>Enrich</b><small>Emails, logos, descriptions &amp; socials from websites</small></div>
+          <span class="pipe-tag">Public pages</span>
+        </div>
+        <div class="pipe-row">
+          <span class="pipe-num">03</span>
+          <div class="pipe-text"><b>Export</b><small>One polished Excel file with embedded logos</small></div>
+          <span class="pipe-tag amber">.xlsx</span>
+        </div>
+      </aside>
+    </section>
+
+    <section class="search-card" id="searchCard" aria-labelledby="searchTitle">
+      <h2 class="sr-only" id="searchTitle">Search for leads</h2>
+      <form id="searchForm" novalidate autocomplete="off">
+        <fieldset id="searchFields" class="form-fieldset">
+          <div class="search-grid">
+            <div class="field" id="keywordField">
+              <label for="keyword">Category or business type</label>
+              <div class="input-wrap">
+                <svg class="icon input-icon"><use href="#i-search"/></svg>
+                <input id="keyword" name="keyword" type="text" maxlength="90" autocomplete="off" spellcheck="true"
+                  placeholder="e.g. restaurants, clothing stores, real estate agencies" aria-describedby="keywordHint keywordError">
+                <button type="button" class="input-clear" id="keywordClear" aria-label="Clear category" hidden><svg class="icon"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="field-hint" id="keywordHint">What kind of business are you looking for?</div>
+              <div class="field-suggestion" id="keywordSuggestion" role="status" aria-live="polite" hidden>
+                <svg class="icon"><use href="#i-sparkles"/></svg>
+                <span>Did you mean</span>
+                <button type="button" class="suggestion-word" id="keywordSuggestionBtn"></button>
+                <span>?</span>
+                <button type="button" class="suggestion-dismiss" id="keywordSuggestionDismiss" aria-label="Dismiss spelling suggestion"><svg class="icon"><use href="#i-x"/></svg></button>
+              </div>
+              <div class="field-error" id="keywordError" role="alert" hidden></div>
+            </div>
+            <div class="field" id="locationField">
+              <label for="location">Location</label>
+              <div class="input-wrap">
+                <svg class="icon input-icon"><use href="#i-pin"/></svg>
+                <input id="location" name="location" type="text" maxlength="120" autocomplete="off" spellcheck="false"
+                  placeholder="e.g. Dhanmondi, Dhaka" aria-describedby="locationHint locationError"
+                  role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="locationSuggestions">
+                <button type="button" class="input-clear" id="locationClear" aria-label="Clear location" hidden><svg class="icon"><use href="#i-x"/></svg></button>
+                <div class="suggest-dropdown" id="locationSuggestions" role="listbox" aria-label="Location suggestions" hidden></div>
+              </div>
+              <div class="field-hint" id="locationHint">Area, city or full address — be as specific as you like.</div>
+              <div class="field-error" id="locationError" role="alert" hidden></div>
+            </div>
+          </div>
+
+          <div class="quick-picks" aria-label="Example searches">
+            <span class="quick-label">Try a search</span>
+            <button type="button" class="chip" data-keyword="restaurants" data-location="Dhanmondi, Dhaka">Restaurants · Dhanmondi</button>
+            <button type="button" class="chip" data-keyword="coffee shops" data-location="Gulshan 2, Dhaka">Coffee shops · Gulshan</button>
+            <button type="button" class="chip" data-keyword="real estate agencies" data-location="Banani, Dhaka">Real estate · Banani</button>
+            <button type="button" class="chip" data-keyword="clothing stores" data-location="Chattogram">Clothing stores · Chattogram</button>
+          </div>
+
+          <div class="options-area">
+            <div class="source-block">
+              <div class="block-label">Data source</div>
+              <div class="source-options" role="radiogroup" aria-label="Data source">
+                <label class="source-option active" data-source="maps">
+                  <input class="sr-only" type="radio" name="source" value="maps" checked>
+                  <span class="radio-dot" aria-hidden="true"></span>
+                  <span class="source-text">
+                    <span class="source-name">Google Maps <span class="badge free">Free · no key</span></span>
+                    <span class="source-desc">Up to 120 listings per search, read from public Google Maps results.</span>
+                  </span>
+                </label>
+                <label class="source-option" data-source="places">
+                  <input class="sr-only" type="radio" name="source" value="places">
+                  <span class="radio-dot" aria-hidden="true"></span>
+                  <span class="source-text">
+                    <span class="source-name">Google Places API <span class="badge official">Official · API key</span></span>
+                    <span class="source-desc">Google's official API with automatic area splitting for deeper coverage.</span>
+                  </span>
+                </label>
+              </div>
+              <div class="api-key-row" id="apiKeyRow" hidden>
+                <div class="field" id="apiKeyField">
+                  <label for="apiKey">Google API key</label>
+                  <div class="input-wrap">
+                    <svg class="icon input-icon"><use href="#i-key"/></svg>
+                    <input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…" aria-describedby="apiKeyHint apiKeyError">
+                    <button type="button" class="input-clear" id="toggleApiKey" aria-label="Show API key" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+                  </div>
+                  <div class="field-error" id="apiKeyError" role="alert" hidden></div>
+                </div>
+                <div class="field-hint" id="apiKeyHint">
+                  Stored only in this browser. Enable <b>Places API (New)</b> and <b>Geocoding API</b> in Google Cloud — Google may bill for API usage.
+                  <a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener">Get a key <svg class="icon"><use href="#i-external"/></svg></a>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-block">
+              <div class="setting-row">
+                <div>
+                  <div class="block-label">Maximum results</div>
+                  <div class="field-hint" id="maxHint">Google Maps shows up to 120 listings per search.</div>
+                </div>
+                <div class="number-input">
+                  <button type="button" class="num-step" id="maxMinus" aria-label="Decrease maximum results">−</button>
+                  <input type="number" id="maxResults" min="1" max="120" step="1" value="120" inputmode="numeric" aria-label="Maximum results">
+                  <button type="button" class="num-step" id="maxPlus" aria-label="Increase maximum results">+</button>
+                </div>
+              </div>
+              <div class="setting-group">
+                <div class="block-label">Also fetch from business websites</div>
+                <div class="toggle-row" id="enrichToggles">
+                  <label class="toggle-pill"><input type="checkbox" id="wantEmails" checked><span class="check"><svg class="icon"><use href="#i-check"/></svg></span>Emails</label>
+                  <label class="toggle-pill"><input type="checkbox" id="wantLogo" checked><span class="check"><svg class="icon"><use href="#i-check"/></svg></span>Logos</label>
+                  <label class="toggle-pill"><input type="checkbox" id="wantDescription" checked><span class="check"><svg class="icon"><use href="#i-check"/></svg></span>Descriptions</label>
+                </div>
+                <div class="field-hint">Homepage + contact/about pages only. Social profiles are collected whenever a site is fetched.</div>
+              </div>
+              <label class="mini-check" id="autoCloseWrap">
+                <input type="checkbox" id="autoClose" checked>
+                <span class="mini-box"><svg class="icon"><use href="#i-check"/></svg></span>
+                <span>Close the Maps tab automatically when finished</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-footer">
+            <button type="submit" class="btn primary big" id="startBtn">
+              <svg class="icon"><use href="#i-search"/></svg>
+              <span id="startBtnText">Collect leads</span>
+              <span class="kbd" aria-hidden="true">Ctrl ↵</span>
+            </button>
+            <div class="form-note" id="formNote">New searches are added to your current list. Use <b>Clear</b> in Results to start fresh.</div>
+          </div>
+        </fieldset>
+      </form>
+    </section>
+
+    <section class="progress-card" id="progressCard" aria-live="polite" hidden>
+      <div class="progress-top">
+        <div class="progress-status-icon" id="progressIcon" aria-hidden="true"></div>
+        <div class="progress-heading">
+          <div class="progress-eyebrow" id="progressEyebrow"></div>
+          <h3 id="progressTitle"></h3>
+        </div>
+        <div class="progress-actions">
+          <button type="button" class="btn outline small" id="openMapsTabBtn" hidden>
+            <svg class="icon"><use href="#i-external"/></svg> Show Maps tab
+          </button>
+          <button type="button" class="btn outline small" id="cancelJobBtn">Stop</button>
+          <button type="button" class="icon-btn" id="dismissProgressBtn" aria-label="Dismiss summary" hidden><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+      </div>
+      <div class="progress-body">
+        <div class="progress-track" id="progressTrack"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-meta">
+          <span id="progressMessage"></span>
+          <strong id="progressCounts"></strong>
+        </div>
+        <div class="result-chips" id="resultChips" hidden></div>
+        <ol class="progress-steps" id="progressSteps" hidden></ol>
+      </div>
+    </section>
+
+    <section class="stats-grid" id="statsGrid" aria-label="Lead statistics" hidden></section>
+
+    <section class="results-card" id="resultsCard" aria-labelledby="resultsHeading">
+      <div class="results-head">
+        <div class="results-title-group">
+          <div class="section-kicker">Your leads</div>
+          <h2 id="resultsHeading">Results <span class="results-badge" id="resultsBadge" hidden>0</span></h2>
+        </div>
+        <div class="results-actions">
+          <button type="button" class="btn ghost small" id="clearBtn" hidden><svg class="icon"><use href="#i-trash"/></svg> Clear</button>
+          <button type="button" class="btn outline small" id="exportCsvBtn" hidden><svg class="icon"><use href="#i-download"/></svg> CSV</button>
+          <button type="button" class="btn primary small" id="exportXlsxBtn" hidden><svg class="icon"><use href="#i-sheet"/></svg> <span id="exportXlsxLabel">Export Excel</span> <span class="btn-count" id="exportCount">0</span></button>
+        </div>
+      </div>
+
+      <div class="results-toolbar" id="resultsToolbar" hidden>
+        <div class="filter-tabs" id="filterTabs" role="group" aria-label="Filter leads">
+          <button type="button" data-filter="all" class="active">All <span data-count="all">0</span></button>
+          <button type="button" data-filter="email">Has email <span data-count="email">0</span></button>
+          <button type="button" data-filter="website">Has website <span data-count="website">0</span></button>
+          <button type="button" data-filter="no_website">No website <span data-count="no_website">0</span></button>
+          <button type="button" data-filter="phone">Has phone <span data-count="phone">0</span></button>
+        </div>
+        <div class="table-search">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input id="tableSearch" type="search" placeholder="Search name, phone, email…" aria-label="Search leads" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+
+      <div class="export-status" id="exportStatus" role="status" hidden>
+        <svg class="icon spinning"><use href="#i-loader"/></svg><span id="exportStatusText"></span>
+      </div>
+
+      <div class="table-wrap" id="tableWrap" hidden>
+        <table class="leads-table">
+          <thead>
+            <tr>
+              <th class="col-check"><input type="checkbox" id="selectPage" aria-label="Select all leads on this page"></th>
+              <th class="col-company">Company</th>
+              <th class="col-phone">Phone</th>
+              <th class="col-email">Email</th>
+              <th class="col-website">Website</th>
+              <th class="col-address">Location</th>
+              <th class="col-rating">Rating</th>
+              <th class="col-desc">About the company</th>
+              <th class="col-actions"><span class="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody id="leadsBody"></tbody>
+        </table>
+      </div>
+
+      <div class="empty-state" id="emptyState">
+        <div class="empty-art" aria-hidden="true">
+          <div class="empty-map">
+            <span class="map-road r1"></span><span class="map-road r2"></span><span class="map-road r3"></span>
+            <span class="map-pin-big"><svg class="icon"><use href="#i-pin"/></svg></span>
+            <span class="map-dot d1"></span><span class="map-dot d2"></span><span class="map-dot d3 amber"></span>
+          </div>
+          <div class="empty-sheet">
+            <div class="sheet-bar"><i></i><i></i><i></i></div>
+            <div class="sheet-row"><span class="sheet-logo"></span><span class="sheet-lines"><i></i><i></i></span><span class="sheet-pill"></span></div>
+            <div class="sheet-row"><span class="sheet-logo alt"></span><span class="sheet-lines"><i></i><i></i></span><span class="sheet-pill"></span></div>
+            <div class="sheet-row"><span class="sheet-logo alt2"></span><span class="sheet-lines"><i></i><i></i></span><span class="sheet-pill"></span></div>
+          </div>
+        </div>
+        <h3>Your next customers are already on the map.</h3>
+        <p>Enter a category and location above. MapLead gathers the public listing details, enriches them from business websites, and packages everything into one clean Excel file.</p>
+        <div class="empty-points">
+          <span><svg class="icon"><use href="#i-check"/></svg> Phone &amp; website from Maps</span>
+          <span><svg class="icon"><use href="#i-check"/></svg> Emails, logos &amp; descriptions from sites</span>
+          <span><svg class="icon"><use href="#i-check"/></svg> Styled Excel + CSV export</span>
+        </div>
+        <button type="button" class="btn secondary small" id="emptyTryBtn"><svg class="icon"><use href="#i-sparkles"/></svg> Try an example search</button>
+      </div>
+
+      <div class="empty-filter" id="emptyFilter" hidden>
+        <div class="empty-filter-icon"><svg class="icon"><use href="#i-filter"/></svg></div>
+        <h3>No leads match this view</h3>
+        <p id="emptyFilterText">Try a different filter or search term.</p>
+        <button type="button" class="btn secondary small" id="resetFiltersBtn">Reset filters</button>
+      </div>
+
+      <div class="table-footer" id="tableFooter" hidden>
+        <div class="selection-info" id="selectionInfo">0 selected</div>
+        <div class="pagination">
+          <button type="button" class="icon-btn bordered" id="prevPageBtn" aria-label="Previous page"><svg class="icon"><use href="#i-chevron-left"/></svg></button>
+          <span id="pageInfo">Page 1 of 1</span>
+          <button type="button" class="icon-btn bordered" id="nextPageBtn" aria-label="Next page"><svg class="icon"><use href="#i-chevron-right"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="page-footer">
+      <span class="footer-mark"><img src="icons/icon32.png" alt="" width="18" height="18"> MapLead</span>
+      <p>Built for public, responsible lead research. Emails and logos come only from publicly accessible websites; blank fields mean the data wasn't public or the site couldn't be read. Always verify details and follow applicable outreach and privacy laws.</p>
+    </footer>
+  </main>
+
+  <dialog id="helpDialog" class="modal" aria-labelledby="helpTitle">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker">Quick guide</div>
+          <h2 id="helpTitle">How MapLead works</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Close guide"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-scroll">
+        <div class="help-steps">
+          <div class="help-step"><span>1</span><div><b>Enter a category and location</b><p>For example <i>restaurants</i> in <i>Dhanmondi, Dhaka</i>. Be specific — “coffee shops in Gulshan 2” works better than “shops in Dhaka”.</p></div></div>
+          <div class="help-step"><span>2</span><div><b>MapLead reads the real listings</b><p>In Maps mode a tab opens and each public listing is checked for name, category, phone, website, address, rating and description. Keep that tab open; it closes automatically when done.</p></div></div>
+          <div class="help-step"><span>3</span><div><b>Websites are enriched</b><p>If a business has a website, MapLead reads its public homepage and contact/about pages to find emails, a logo, a company description and social profiles.</p></div></div>
+          <div class="help-step"><span>4</span><div><b>Export a polished Excel file</b><p>The .xlsx includes a styled Leads sheet with embedded logos, clickable links, filters, frozen headers and a Summary sheet. CSV is also available.</p></div></div>
+        </div>
+
+        <div class="help-grid">
+          <div class="help-box">
+            <h4>Google Maps mode <span class="badge free">Free</span></h4>
+            <ul>
+              <li>No API key or billing needed.</li>
+              <li>Google Maps exposes up to <b>120 listings per search</b>. For wider coverage, run several nearby locations or more specific categories — results are merged and de-duplicated.</li>
+              <li>Reads what is publicly visible in your normal Chrome browser. If Google asks for cookie consent or a captcha in the Maps tab, complete it and try again.</li>
+            </ul>
+          </div>
+          <div class="help-box">
+            <h4>Google Places API mode <span class="badge official">Official</span></h4>
+            <ul>
+              <li>Requires your own API key with <b>Places API (New)</b> and (recommended) <b>Geocoding API</b> enabled in Google Cloud.</li>
+              <li>Uses Google's official Text Search endpoint with an adaptive area split to go beyond 60 results. Google may charge for API calls under your account.</li>
+              <li>More stable at scale and less likely to need browser verification.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="help-note">
+          <svg class="icon"><use href="#i-info"/></svg>
+          <div>
+            <b>About missing data &amp; responsible use</b>
+            <p>MapLead never invents data. If an email, logo or description is blank, it wasn't publicly available or the website blocked automated access. Emails are only collected from public web pages. Automated access to Google Maps may be subject to Google's Terms of Service — use the official Places API mode for commercial-scale or compliance-sensitive work, and follow anti-spam and privacy laws when contacting leads. All results and your API key stay in this browser's local storage.</p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn primary" data-close-dialog>Got it</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="confirmDialog" class="modal confirm-modal" aria-labelledby="confirmTitle">
+    <div class="modal-card small">
+      <div class="confirm-icon"><svg class="icon"><use href="#i-trash"/></svg></div>
+      <h3 id="confirmTitle">Clear all leads?</h3>
+      <p id="confirmText">This removes every collected lead from this browser. It can't be undone.</p>
+      <div class="modal-actions">
+        <button type="button" class="btn outline" id="confirmCancelBtn">Cancel</button>
+        <button type="button" class="btn danger" id="confirmOkBtn">Clear all</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "MapLead — Google Maps Lead Extractor",
+  "short_name": "MapLead",
+  "version": "1.0.0",
+  "description": "Collect real local business leads from Google Maps by category and location, enrich them with email, logo and description, and export to Excel.",
+  "minimum_chrome_version": "114",
+  "permissions": [
+    "storage",
+    "tabs",
+    "downloads",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open MapLead",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
