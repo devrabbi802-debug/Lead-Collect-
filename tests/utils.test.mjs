@@ -29,7 +29,18 @@ test('parseMapsPlaceId extracts feature ids and place ids', () => {
   const href = 'https://www.google.com/maps/place/Ozz+Cafe/data=!4m10!1s0x3755bf50215d2885:0x73b4574a678e2e65!8m2!3d23.75!4d90.36?hl=en';
   assert.equal(parseMapsPlaceId(href), '0x3755bf50215d2885:0x73b4574a678e2e65');
   assert.equal(parseMapsPlaceId('https://www.google.com/maps/place/?q=place_id:ChIJabc123'), 'ChIJabc123');
+  assert.equal(parseMapsPlaceId('https://www.google.com/maps/place/?q=place_id:0x864c3cee7dc3276d:0x5f17d87550a5bec1'), '0x864c3cee7dc3276d:0x5f17d87550a5bec1');
   assert.equal(buildMapsLink('ChIJabc123'), 'https://www.google.com/maps/place/?q=place_id:ChIJabc123');
+  assert.equal(buildMapsLink('0x864c3cee7dc3276d:0x5f17d87550a5bec1'), 'https://www.google.com/maps?cid=6852183356443311809');
+});
+
+test('createLead converts legacy feature-id Maps links to working CID links', () => {
+  const lead = createLead({
+    placeId: '0x864c3cee7dc3276d:0x5f17d87550a5bec1',
+    name: 'Legacy Lead',
+    googleMapsUrl: 'https://www.google.com/maps/place/?q=place_id:0x864c3cee7dc3276d:0x5f17d87550a5bec1',
+  });
+  assert.equal(lead.googleMapsUrl, 'https://www.google.com/maps?cid=6852183356443311809');
 });
 
 test('search URL and query build correctly', () => {

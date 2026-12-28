@@ -126,7 +126,7 @@ export function parseMapsPlaceId(href) {
       /* ignore malformed escapes */
     }
   }
-  const m2 = raw.match(/place_id:([\w-]+)/);
+  const m2 = raw.match(/place_id:([\w:-]+)/);
   if (m2) return m2[1];
   const m3 = raw.match(/!16s([^!?#]+)/);
   if (m3) {
@@ -139,9 +139,28 @@ export function parseMapsPlaceId(href) {
   return '';
 }
 
+export function featureIdToCid(placeId) {
+  const m = cleanText(placeId).match(/^0x[0-9a-f]+:0x([0-9a-f]+)$/i);
+  if (!m) return '';
+  try {
+    return BigInt(`0x${m[1]}`).toString(10);
+  } catch {
+    return '';
+  }
+}
+
 export function buildMapsLink(placeId, fallback = '') {
-  if (placeId) return `https://www.google.com/maps/place/?q=place_id:${encodeURIComponent(placeId)}`;
+  const id = cleanText(placeId);
+  if (id) {
+    const cid = featureIdToCid(id);
+    if (cid) return `https://www.google.com/maps?cid=${cid}`;
+    return `https://www.google.com/maps/place/?q=place_id:${encodeURIComponent(id)}`;
+  }
   return fallback || '';
+}
+
+function isBrokenFeatureMapsUrl(url) {
+  return /\/maps\/place\/\?q=place_id:0x[0-9a-f]+:0x[0-9a-f]+/i.test(url);
 }
 
 export function mapsSearchUrl(keyword, location) {
@@ -165,16 +184,19 @@ export function leadDedupeKey(lead) {
 /** Create a normalized lead record with every field the UI/export expects. */
 export function createLead(input = {}, meta = {}) {
   const website = normalizeWebsiteUrl(input.website) || '';
+  const placeId = cleanText(input.placeId || '');
+  const rawMapsUrl = cleanText(input.googleMapsUrl || '');
+  const mapsUrl = rawMapsUrl && !isBrokenFeatureMapsUrl(rawMapsUrl) ? rawMapsUrl : '';
   const lead = {
     id: input.id || '',
-    placeId: cleanText(input.placeId || ''),
+    placeId,
     name: cleanText(input.name || ''),
     category: cleanText(input.category || ''),
     address: cleanText(input.address || ''),
     phone: cleanText(input.phone || ''),
     website,
     websiteLabel: cleanText(input.websiteLabel || ''),
-    googleMapsUrl: input.googleMapsUrl || buildMapsLink(input.placeId, ''),
+    googleMapsUrl: mapsUrl || buildMapsLink(placeId || parseMapsPlaceId(rawMapsUrl), ''),
     rating: toNumberOrNull(input.rating),
     reviews: toIntOrNull(input.reviews),
     description: cleanText(input.description || ''),
@@ -196,7 +218,6 @@ export function createLead(input = {}, meta = {}) {
     websiteFetchStatus: cleanText(input.websiteFetchStatus || ''),
   };
   lead.id = lead.id || lead.placeId || leadDedupeKey(lead) || uid('lead');
-  if (!lead.googleMapsUrl && lead.placeId) lead.googleMapsUrl = buildMapsLink(lead.placeId);
   return lead;
 }
 

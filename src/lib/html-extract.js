@@ -37,10 +37,18 @@ const SKIP_LINK_RE = /(privacy|terms|conditions|cookie|login|signin|sign-in|sign
 const FILE_EXT_RE = /\.(?:pdf|jpe?g|png|gif|webp|svg|ico|zip|rar|docx?|xlsx?|pptx?|mp[34]|avi|mov|css|js|xml)(?:$|[?#])/i;
 const SOCIAL_HOSTS = ['facebook.com', 'instagram.com', 'linkedin.com', 'twitter.com', 'x.com', 'youtube.com', 'tiktok.com'];
 
+const TAG_WITH_ATTRS_RE = /<[a-zA-Z][a-zA-Z0-9:-]*(?:[^>"']|"[^"]*"|'[^']*')*>/g;
+const INLINE_HANDLER_ATTR_RE = /\s+on[a-z]{3,}\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)/gi;
+
+// Chrome falsely reports CSP violations for on* attributes in DOMParser documents on some versions.
+function stripInlineHandlers(html) {
+  return html.replace(TAG_WITH_ATTRS_RE, (tag) => tag.replace(INLINE_HANDLER_ATTR_RE, ''));
+}
+
 export function parseHtmlDocument(html) {
   const Parser = globalThis.DOMParser;
   if (!Parser) throw new Error('DOMParser is not available in this environment');
-  return new Parser().parseFromString(String(html || ''), 'text/html');
+  return new Parser().parseFromString(stripInlineHandlers(String(html || '')), 'text/html');
 }
 
 function safeDecodeUri(value) {

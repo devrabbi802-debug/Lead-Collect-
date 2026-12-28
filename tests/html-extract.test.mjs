@@ -5,7 +5,7 @@ import { DOMParser } from 'linkedom';
 globalThis.DOMParser = DOMParser;
 
 const {
-  classifySocialUrl, decodeCloudflareEmail, deobfuscateEmails, isValidEmail, parsePage, rankEmails,
+  classifySocialUrl, decodeCloudflareEmail, deobfuscateEmails, isValidEmail, parseHtmlDocument, parsePage, rankEmails,
 } = await import('../src/lib/html-extract.js');
 
 function cfEncode(email, key = 0x42) {
@@ -153,6 +153,15 @@ test('parsePage falls back to meta description when JSON-LD has no organization 
   assert.deepEqual(page.emails, ['shop@smallshop.net']);
   assert.deepEqual(page.logoCandidates.map((c) => c.source), ['favicon']);
   assert.equal(page.logoCandidates[0].url, 'https://smallshop.net/favicon.ico');
+});
+
+test('parseHtmlDocument strips inline event handlers from parsed markup', () => {
+  const doc = parseHtmlDocument('<html><body onload="boot()"><img src="/logo.png" onerror="fallback()" alt="Logo"><a href="/one" onclick="track()">One</a></body></html>');
+  assert.equal(doc.querySelector('body').getAttribute('onload'), null);
+  assert.equal(doc.querySelector('img').getAttribute('onerror'), null);
+  assert.equal(doc.querySelector('img').getAttribute('alt'), 'Logo');
+  assert.equal(doc.querySelector('a').getAttribute('onclick'), null);
+  assert.equal(doc.querySelector('a').getAttribute('href'), '/one');
 });
 
 test('classifySocialUrl filters share links and normalizes tracking', () => {

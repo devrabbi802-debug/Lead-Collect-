@@ -37,7 +37,7 @@
         if (/^(0x[0-9a-f]+:0x[0-9a-f]+|ChIJ[\w-]+|places\/)/i.test(decoded)) return decoded.replace(/^places\//, '');
       } catch { /* ignore */ }
     }
-    const m2 = raw.match(/place_id:([\w-]+)/);
+    const m2 = raw.match(/place_id:([\w:-]+)/);
     if (m2) return m2[1];
     const m3 = raw.match(/!16s([^!?#]+)/);
     if (m3) {
@@ -46,8 +46,23 @@
     return '';
   }
 
+  function featureIdToCid(placeId) {
+    const m = String(placeId || '').trim().match(/^0x[0-9a-f]+:0x([0-9a-f]+)$/i);
+    if (!m) return '';
+    try {
+      return BigInt(`0x${m[1]}`).toString(10);
+    } catch {
+      return '';
+    }
+  }
+
   function mapsLink(placeId, fallback) {
-    if (placeId) return `https://www.google.com/maps/place/?q=place_id:${encodeURIComponent(placeId)}`;
+    const id = String(placeId || '').trim();
+    if (id) {
+      const cid = featureIdToCid(id);
+      if (cid) return `https://www.google.com/maps?cid=${cid}`;
+      return `https://www.google.com/maps/place/?q=place_id:${encodeURIComponent(id)}`;
+    }
     return String(fallback || '').split('?')[0];
   }
 
@@ -431,9 +446,7 @@
       }
 
       feed.scrollTop = feed.scrollHeight;
-      // Some Maps layouts use an inner scroll container; nudge it too when present.
-      const inner = feed.querySelector('div[role="feed"]');
-      if (inner) inner.scrollTop = inner.scrollHeight;
+      try { feed.dispatchEvent(new Event('scroll', { bubbles: true })); } catch { /* ignore */ }
       await sleep(1150 + Math.floor(Math.random() * 220));
 
       const after = uniqueCards(readFeedCards()).length;
@@ -443,8 +456,8 @@
         grewOnce = true;
       } else {
         stale += 1;
-        if (grewOnce && stale >= 5) break;
-        if (!grewOnce && stale >= 8) break;
+        if (grewOnce && stale >= 8) break;
+        if (!grewOnce && stale >= 12) break;
       }
     }
 
@@ -466,47 +479,51 @@
     return links.find((a) => norm(a.getAttribute('aria-label') || a.innerText || '') === norm(card.name)) || null;
   }
 
-  async function closeDetail(pane) {
-    const target = pane || getDetailPane();
-    if (!target) return true;
-    const btn = target.querySelector('button[aria-label="Close"], button[aria-label="Back"]');
-    if (btn) {
-      try { btn.click(); } catch { /* ignore */ }
-    }
+  function urlHasPlaceId(placeId) {
+    if (!placeId) return false;
+    try { return decodeURIComponent(location.href).includes(placeId); } catch { return location.href.includes(placeId); }
+  }
+
+  function paneSignature(pane) {
+    if (!pane) return '';
+    return clean(pane.innerText || '').slice(0, 500);
+  }
+
+  async function waitForDetailData(pane) {
     const started = Date.now();
-    while (Date.now() - started < 1800) {
-      if (!getDetailPane()) return true;
-      await sleep(140);
+    while (Date.now() - started < 1400) {
+      if (pane.querySelector('[data-item-id="address"], [data-item-id^="phone:tel:"], a[data-item-id="authority"]')) {
+        await sleep(180);
+        return;
+      }
+      await sleep(100);
     }
-    try {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
-    } catch { /* ignore */ }
-    await sleep(350);
-    return !getDetailPane();
   }
 
   async function openCardDetail(job, card) {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
       if (job.cancelled) return null;
-      const existing = getDetailPane();
-      if (existing) await closeDetail(existing);
-      await sleep(180);
+      const feed = getFeed();
+      if (!feed) {
+        throw new ScrapeError('Google Maps search results are no longer visible. Keep the Maps tab on the results list and try again.', 'feed_lost', false);
+      }
       const link = findCardLink(card);
       if (!link) {
-        // The feed may have virtualized; scroll a little and re-check once.
-        const feed = getFeed();
-        if (feed) feed.scrollTop = Math.max(0, feed.scrollTop - 500);
-        await sleep(500);
+        // The feed may still be re-rendering its cards; give it a moment.
+        await sleep(450);
         continue;
       }
-      try { link.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch { /* ignore */ }
-      await sleep(260);
+      const beforePane = getDetailPane();
       const beforeHref = location.href;
-      const beforeTitle = clean(getDetailPane()?.querySelector('h1.DUwDvf')?.innerText || '');
+      const beforeTitle = clean(beforePane?.querySelector('h1.DUwDvf')?.innerText || '');
+      const beforeSig = paneSignature(beforePane);
+      try { link.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch { /* ignore */ }
+      await sleep(attempt === 0 ? 120 : 260);
       try { link.click(); } catch { /* ignore */ }
 
       const started = Date.now();
-      while (Date.now() - started < 5200) {
+      const waitMs = attempt === 0 ? 1500 : 3200;
+      while (Date.now() - started < waitMs) {
         if (job.cancelled) return null;
         const pane = getDetailPane();
         if (pane) {
@@ -515,22 +532,17 @@
             const target = norm(card.name);
             const got = norm(h1);
             const nameOk = !target || got === target || got.includes(target) || target.includes(got);
-            let urlOk = false;
-            if (card.placeId) {
-              try { urlOk = decodeURIComponent(location.href).includes(card.placeId); } catch { urlOk = location.href.includes(card.placeId); }
-            } else {
-              urlOk = location.href !== beforeHref;
-            }
-            const changed = location.href !== beforeHref || norm(h1) !== norm(beforeTitle);
-            if (nameOk || urlOk || changed) {
-              await sleep(520);
-              return getDetailPane() || pane;
+            const urlOk = card.placeId ? urlHasPlaceId(card.placeId) : location.href !== beforeHref;
+            const contentChanged = !beforePane || pane !== beforePane || paneSignature(pane) !== beforeSig || got !== norm(beforeTitle);
+            if ((card.placeId ? urlOk && nameOk : nameOk && urlOk) && contentChanged) {
+              await waitForDetailData(pane);
+              const current = getDetailPane() || pane;
+              if (current) return current;
             }
           }
         }
-        await sleep(160);
+        await sleep(100);
       }
-      await sleep(350);
     }
     return null;
   }
@@ -658,28 +670,6 @@
     };
   }
 
-  function fallbackLead(card) {
-    const fb = card.fallback || {};
-    return {
-      placeId: card.placeId || '',
-      name: card.name || 'Unknown business',
-      category: fb.category || '',
-      address: fb.address || '',
-      phone: '',
-      website: '',
-      googleMapsUrl: mapsLink(card.placeId || '', card.href || location.href),
-      rating: fb.rating ?? null,
-      reviews: fb.reviews ?? null,
-      description: fb.description || '',
-      plusCode: '',
-      hoursStatus: fb.hoursStatus || '',
-      businessStatus: '',
-      latitude: null,
-      longitude: null,
-      source: 'Google Maps',
-    };
-  }
-
   async function finishCancelled(job, total = 0, processed = 0) {
     post(job, 'MAPLEAD_DONE', {
       phase: 'done', cancelled: true, total, found: total, processed, sent: 0,
@@ -744,6 +734,7 @@
     let processed = 0;
     let sent = 0;
     let failed = 0;
+    let consecutiveFailures = 0;
     for (let i = 0; i < cards.length; i += 1) {
       if (job.cancelled) break;
       const card = cards[i];
@@ -754,29 +745,43 @@
       let lead = null;
       try {
         const pane = await openCardDetail(job, card);
-        if (pane) {
-          lead = extractDetail(pane, card);
-          await closeDetail(pane);
+        if (pane) lead = extractDetail(pane, card);
+      } catch (error) {
+        if (error instanceof ScrapeError) {
+          post(job, 'MAPLEAD_ERROR', {
+            jobId: job.id,
+            message: `${error.message} ${sent} complete listing${sent === 1 ? '' : 's'} were kept.`,
+            code: error.code,
+            needsAttention: error.needsAttention,
+          });
+          return;
         }
-      } catch {
         lead = null;
-        try { await closeDetail(getDetailPane()); } catch { /* ignore */ }
       }
       if (job.cancelled) break;
       processed += 1;
-      if (!lead) {
-        lead = fallbackLead(card);
-        failed += 1;
-      }
       if (lead && lead.name) {
         sent += 1;
+        consecutiveFailures = 0;
         post(job, 'MAPLEAD_LEAD', { lead, index: processed, total: cards.length });
+      } else {
+        failed += 1;
+        consecutiveFailures += 1;
+        if (consecutiveFailures >= 5) {
+          post(job, 'MAPLEAD_ERROR', {
+            jobId: job.id,
+            message: `Google Maps stopped opening business details after ${sent} of ${cards.length} listings. ${sent} complete listing${sent === 1 ? '' : 's'} were kept — try again.`,
+            code: 'details_stalled',
+            needsAttention: false,
+          });
+          return;
+        }
       }
       post(job, 'MAPLEAD_PROGRESS', {
-        phase: 'details', found: cards.length, total: cards.length, processed,
+        phase: 'details', found: cards.length, total: cards.length, processed, failed,
         message: `Reading details — ${processed} of ${cards.length} done`,
       });
-      await sleep(110);
+      await sleep(120);
     }
 
     post(job, 'MAPLEAD_DONE', {

@@ -26,7 +26,7 @@ async function sampleLeads() {
         address: 'House 12, Road 5, Dhanmondi, Dhaka 1209',
         rating: 4.6,
         reviews: 1234,
-        googleMapsUrl: 'https://www.google.com/maps/place/?q=place_id:0x3755:0xabc',
+        googleMapsUrl: 'https://www.google.com/maps?cid=2748',
         socials: { facebook: 'https://www.facebook.com/spiceroutebd', instagram: 'https://www.instagram.com/spiceroutebd' },
         businessStatus: 'Open',
         latitude: 23.7454,
@@ -61,7 +61,7 @@ test('leadToExportRecord builds the expected flat record', async () => {
   assert.equal(record.website, 'https://www.spiceroute.com/');
   assert.equal(record.emails, 'info@spiceroute.com\nbookings@spiceroute.com');
   assert.equal(record.socials, 'Facebook: https://www.facebook.com/spiceroutebd\nInstagram: https://www.instagram.com/spiceroutebd');
-  assert.equal(record.maps, 'https://www.google.com/maps/place/?q=place_id:0x3755:0xabc');
+  assert.equal(record.maps, 'https://www.google.com/maps?cid=2748');
   assert.equal(record.rating, 4.6);
   assert.equal(record.reviews, 1234);
   assert.ok(record.collectedAt instanceof Date);
@@ -105,7 +105,7 @@ test('buildLeadsWorkbook creates styled Leads + Summary sheets with embedded log
   const r2 = ws.getRow(2);
   assert.equal(r2.getCell(1).value, 1);
   assert.equal(r2.getCell(2).value.text, 'Spice Route');
-  assert.equal(r2.getCell(2).value.hyperlink, 'https://www.google.com/maps/place/?q=place_id:0x3755:0xabc');
+  assert.equal(r2.getCell(2).value.hyperlink, 'https://www.google.com/maps?cid=2748');
   assert.equal(r2.getCell(4).value, '01730-944216');
   assert.match(r2.getCell(5).value, /info@spiceroute\.com/);
   assert.match(r2.getCell(5).value, /bookings@spiceroute\.com/);
@@ -118,7 +118,7 @@ test('buildLeadsWorkbook creates styled Leads + Summary sheets with embedded log
   assert.equal(r2.getCell(11).numFmt, '0.0');
   assert.equal(r2.getCell(12).value, 1234);
   assert.equal(r2.getCell(12).numFmt, '#,##0');
-  assert.equal(r2.getCell(13).value.hyperlink, 'https://www.google.com/maps/place/?q=place_id:0x3755:0xabc');
+  assert.equal(r2.getCell(13).value.hyperlink, 'https://www.google.com/maps?cid=2748');
   assert.match(r2.getCell(14).value, /Facebook: https:\/\/www\.facebook\.com\/spiceroutebd/);
   assert.equal(r2.getCell(15).value, 'Open');
   assert.equal(r2.getCell(16).value, 23.7454);
