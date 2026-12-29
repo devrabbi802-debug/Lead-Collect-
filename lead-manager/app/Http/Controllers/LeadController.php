@@ -12,6 +12,7 @@ use App\Services\LeadExporter;
 use App\Support\LeadNormalizer;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -161,7 +162,7 @@ class LeadController extends Controller
         return redirect()->route('leads.index')->with('status', 'Lead deleted.');
     }
 
-    public function updateStatus(Request $request, Lead $lead): RedirectResponse
+    public function updateStatus(Request $request, Lead $lead): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'status' => ['required', Rule::enum(LeadStatus::class)],
@@ -169,10 +170,21 @@ class LeadController extends Controller
 
         $lead->changeStatus(LeadStatus::from($validated['status']));
 
-        return back()->with('status', 'Status updated to '.$lead->status->label().'.');
+        $message = 'Status updated to '.$lead->status->label().'.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'status' => $lead->status->value,
+                'status_label' => $lead->status->label(),
+                'message' => $message,
+            ]);
+        }
+
+        return back()->with('status', $message);
     }
 
-    public function updateContactMethod(Request $request, Lead $lead): RedirectResponse
+    public function updateContactMethod(Request $request, Lead $lead): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'contact_method' => ['nullable', Rule::enum(ContactMethod::class)],
@@ -183,9 +195,21 @@ class LeadController extends Controller
 
         $lead->changeContactMethod($method);
 
-        return back()->with('status', $method !== null
+        $message = $method !== null
             ? 'Contacted via '.$method->label().' saved.'
-            : 'Contact method cleared.');
+            : 'Contact method cleared.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'contact_method' => $lead->contact_method?->value,
+                'contact_method_label' => $lead->contact_method?->label(),
+                'contact_method_tone' => $lead->contact_method?->tone(),
+                'message' => $message,
+            ]);
+        }
+
+        return back()->with('status', $message);
     }
 
     public function toggleStar(Lead $lead): RedirectResponse

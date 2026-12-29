@@ -344,7 +344,7 @@
                                     <form method="POST" action="{{ route('leads.status', $lead) }}" class="status-form">
                                         @csrf
                                         @method('PATCH')
-                                        <select name="status" class="status-select status-{{ $lead->status->value }}" onchange="this.form.submit()" aria-label="Status for {{ $lead->name }}">
+                                        <select name="status" class="status-select status-{{ $lead->status->value }}" aria-label="Status for {{ $lead->name }}">
                                             @foreach ($statuses as $status)
                                                 <option value="{{ $status->value }}" @selected($lead->status === $status)>{{ $status->label() }}</option>
                                             @endforeach
@@ -355,7 +355,7 @@
                                     <form method="POST" action="{{ route('leads.contact-method', $lead) }}" class="contact-method-form">
                                         @csrf
                                         @method('PATCH')
-                                        <select name="contact_method" class="contact-select {{ $lead->contact_method ? 'contact-'.$lead->contact_method->tone() : '' }}" onchange="this.form.submit()" aria-label="Contacted via for {{ $lead->name }}">
+                                        <select name="contact_method" class="contact-select {{ $lead->contact_method ? 'contact-'.$lead->contact_method->tone() : '' }}" aria-label="Contacted via for {{ $lead->name }}">
                                             <option value="" @selected($lead->contact_method === null)>Not set</option>
                                             @foreach ($contactMethods as $method)
                                                 <option value="{{ $method->value }}" @selected($lead->contact_method === $method)>{{ $method->label() }}</option>

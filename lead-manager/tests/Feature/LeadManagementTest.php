@@ -353,6 +353,55 @@ class LeadManagementTest extends TestCase
         $this->assertSame(LeadStatus::Contacted, $lead->fresh()->status);
     }
 
+    public function test_status_and_contact_method_update_inline_with_json_responses(): void
+    {
+        $user = User::factory()->create();
+        $lead = Lead::factory()->create([
+            'status' => LeadStatus::New,
+            'contact_method' => null,
+            'last_contacted_at' => null,
+        ]);
+
+        $this->actingAs($user)
+            ->patchJson(route('leads.status', $lead), ['status' => 'qualified'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'status' => 'qualified',
+                'status_label' => 'Qualified',
+                'message' => 'Status updated to Qualified.',
+            ]);
+
+        $this->assertSame(LeadStatus::Qualified, $lead->fresh()->status);
+        $this->assertNotNull($lead->fresh()->last_contacted_at);
+
+        $this->actingAs($user)
+            ->patchJson(route('leads.contact-method', $lead), ['contact_method' => 'whatsapp'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'contact_method' => 'whatsapp',
+                'contact_method_label' => 'WhatsApp',
+                'contact_method_tone' => 'whatsapp',
+                'message' => 'Contacted via WhatsApp saved.',
+            ]);
+
+        $this->assertSame(ContactMethod::WhatsApp, $lead->fresh()->contact_method);
+
+        $this->actingAs($user)
+            ->patchJson(route('leads.contact-method', $lead), ['contact_method' => ''])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'contact_method' => null,
+                'contact_method_label' => null,
+                'contact_method_tone' => null,
+                'message' => 'Contact method cleared.',
+            ]);
+
+        $this->assertNull($lead->fresh()->contact_method);
+    }
+
     public function test_contact_method_can_be_updated_filtered_and_bulk_updated(): void
     {
         $user = User::factory()->create();

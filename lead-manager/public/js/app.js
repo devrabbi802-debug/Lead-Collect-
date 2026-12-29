@@ -125,6 +125,48 @@
     // Ctrl/Cmd + click copies any text in marked scopes (leads table)
     const copyScopes = Array.from(document.querySelectorAll('[data-ctrl-copy]'));
     if (copyScopes.length > 0) {
+        const LAST_COPIED_ROW_KEY = 'maplead-last-copied-lead';
+
+        const markLastCopiedRow = (row, persist = true) => {
+            document.querySelectorAll('.leads-table tbody tr.is-last-copied').forEach((current) => {
+                current.classList.remove('is-last-copied');
+            });
+            if (!row) {
+                return;
+            }
+
+            row.classList.add('is-last-copied');
+
+            if (persist) {
+                const leadId = row.querySelector('[data-row-checkbox]')?.value || '';
+                try {
+                    if (leadId !== '') {
+                        window.localStorage.setItem(LAST_COPIED_ROW_KEY, leadId);
+                    } else {
+                        window.localStorage.removeItem(LAST_COPIED_ROW_KEY);
+                    }
+                } catch (error) {
+                    /* storage blocked — highlight still works for this page */
+                }
+            }
+        };
+
+        try {
+            const savedLeadId = window.localStorage.getItem(LAST_COPIED_ROW_KEY);
+            if (savedLeadId) {
+                const savedRow = Array.from(document.querySelectorAll('.leads-table tbody tr')).find((row) => {
+                    const checkbox = row.querySelector('[data-row-checkbox]');
+
+                    return checkbox instanceof HTMLInputElement && checkbox.value === savedLeadId;
+                });
+                if (savedRow) {
+                    savedRow.classList.add('is-last-copied');
+                }
+            }
+        } catch (error) {
+            /* storage blocked — skip restoring the last copied row */
+        }
+
         const setCopyMode = (active) => {
             document.body.classList.toggle('is-copy-mode', active);
             copyScopes.forEach((scope) => scope.classList.toggle('is-copy-mode', active));
@@ -207,11 +249,66 @@
                 const shown = target.text.length > 64 ? `${target.text.slice(0, 61)}…` : target.text;
                 showToast(`Copied: ${shown}`, 'success');
                 flashCopied(target.element);
+                const copiedRow = target.element.closest('.leads-table tbody tr');
+                if (copiedRow) {
+                    markLastCopiedRow(copiedRow);
+                }
             } else {
                 showToast('Could not copy to clipboard. Please copy manually.', 'error');
             }
         }, true);
     }
+
+    // Inline table updates: change status / contacted via without reloading the page
+    const inlineUpdateForms = Array.from(document.querySelectorAll('.status-form, .contact-method-form'));
+    inlineUpdateForms.forEach((form) => {
+        const select = form.querySelector('select');
+        if (!select) {
+            return;
+        }
+
+        let previousValue = select.value;
+        let previousClass = select.className;
+
+        select.addEventListener('change', async () => {
+            const csrfToken = form.querySelector('input[name="_token"]')?.value || '';
+            const payload = new FormData(form);
+            select.disabled = true;
+
+            try {
+                const response = await window.fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: payload,
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(data.message || 'Could not update. Please try again.');
+                }
+
+                if (form.classList.contains('status-form')) {
+                    select.className = `status-select status-${data.status}`;
+                } else {
+                    select.className = `contact-select${data.contact_method_tone ? ` contact-${data.contact_method_tone}` : ''}`;
+                }
+
+                previousValue = select.value;
+                previousClass = select.className;
+                showToast(data.message || 'Updated.', 'success');
+            } catch (error) {
+                select.value = previousValue;
+                select.className = previousClass;
+                showToast(error instanceof Error ? error.message : 'Could not update. Please try again.', 'error');
+            } finally {
+                select.disabled = false;
+            }
+        });
+    });
 
     // Confirm destructive forms
     document.querySelectorAll('form[data-confirm]').forEach((form) => {

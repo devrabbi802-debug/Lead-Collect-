@@ -88,9 +88,9 @@ Each import is saved in **Import history** with its filename, who imported it, c
 
 ## Managing leads
 
-- **Dark mode by default** – the whole app (login, dashboard, leads, imports, tags, Extension Sync) uses a dark theme; click the sun/moon button in the top bar to switch to light mode. The choice is saved in the browser (`localStorage`). Soft/hard refresh once after upgrading to load the new stylesheet.
+- **Dark mode by default** – the whole app (login, dashboard, leads, imports, tags, Extension Sync) uses a black dark theme with neutral charcoal surfaces and green accents; click the sun/moon button in the top bar to switch to light mode. The choice is saved in the browser (`localStorage`). Soft/hard refresh once after upgrading to load the new stylesheet.
 - **Dashboard** – totals, email/website/phone coverage, pipeline breakdown, follow-ups due today or overdue, top categories/locations, recent leads and imports.
-- **Leads** – full-text search (name, category, phone, email, address, description, website, Place ID, search metadata) plus quick tabs (Has email, Has website, No website, Has phone, Starred, Follow-up due) and filters for status, contacted via (WhatsApp, Email, Instagram, Other, or not contacted yet), category, searched location, source, tag, follow-up window, sorting and page size. **Hold Ctrl (⌘ on Mac) and click any text or phone number in the table to copy it** — a toast confirms what was copied (website links copy the full URL).
+- **Leads** – full-text search (name, category, phone, email, address, description, website, Place ID, search metadata) plus quick tabs (Has email, Has website, No website, Has phone, Starred, Follow-up due) and filters for status, contacted via (WhatsApp, Email, Instagram, Other, or not contacted yet), category, searched location, source, tag, follow-up window, sorting and page size. **Status and Contacted via update inline** (with a toast) without reloading the page. **Hold Ctrl (⌘ on Mac) and click any text or phone number in the table to copy it** — a toast confirms what was copied (website links copy the full URL), and the row of the most recently copied value stays highlighted (remembered across reloads in `localStorage`).
 - **Bulk actions** – select rows to change status, set/clear contacted via, star/unstar, add/remove a tag, delete, or **export only the selected leads**. Leaving nothing selected exports the whole filtered result set.
 - **Lead page** – full business details, clickable email/website/Google Maps/social links, source & location facts, timeline notes, status quick-change, contacted via quick-change, follow-up date, tags, and quick actions.
 - **WhatsApp on phone click** – clicking any phone number (Leads table, Dashboard recent leads, lead page) opens official **WhatsApp Web** (`https://web.whatsapp.com/send?phone=<number>&text=…`) in a new tab with a prefilled message, e.g. *“Hello Smiles On Eglinton, I came across your business on Google Maps…”*. Using WhatsApp Web directly avoids `wa.me` handing off to a *WhatsApp Beta* app installed/registered on Windows. Numbers without a country code get the default one; local `0…` numbers and `00…` international prefixes are normalized. Change the message, country code or link target in `.env` (see Configuration); Ctrl+click still copies the plain phone number.
@@ -143,7 +143,7 @@ All standard Laravel settings live in `.env`.
 ## Tests
 
 ```bash
-php artisan test            # 69 tests, 606 assertions (SQLite in-memory, offline)
+php artisan test            # 70 tests, 616 assertions (SQLite in-memory, offline)
 php artisan test --filter=LeadImportTest
 ```
 
