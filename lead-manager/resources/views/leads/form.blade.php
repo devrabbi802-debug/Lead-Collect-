@@ -229,8 +229,9 @@
                     <div class="field">
                         <label for="whatsapp_status">WhatsApp</label>
                         <select id="whatsapp_status" name="whatsapp_status" class="select @error('whatsapp_status') is-invalid @enderror">
+                            <option value="">Not checked</option>
                             @foreach ($whatsappStatuses as $whatsappStatus)
-                                <option value="{{ $whatsappStatus->value }}" @selected(old('whatsapp_status', $lead->whatsapp_status?->value ?? 'no') === $whatsappStatus->value)>{{ $whatsappStatus->label() }}</option>
+                                <option value="{{ $whatsappStatus->value }}" @selected(old('whatsapp_status', $lead->whatsapp_status?->value) === $whatsappStatus->value)>{{ $whatsappStatus->label() }}</option>
                             @endforeach
                         </select>
                         @error('whatsapp_status')

@@ -222,7 +222,7 @@ class LeadExportTest extends TestCase
             $this->assertSame('2026-12-20 10:15:00', $imported->collected_at?->format('Y-m-d H:i:s'));
             $this->assertSame(LeadStatus::New, $imported->status);
             $this->assertNull($imported->contact_method);
-            $this->assertSame(WhatsAppStatus::No, $imported->whatsapp_status);
+            $this->assertNull($imported->whatsapp_status);
         } finally {
             @unlink($path);
         }

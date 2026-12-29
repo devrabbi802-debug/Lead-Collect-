@@ -330,11 +330,12 @@
         });
     });
 
-    // WhatsApp status toggle: click switches between No WhatsApp (default) and Has WhatsApp
-    const WHATSAPP_TOGGLE_CYCLE = ['no', 'yes'];
+    // WhatsApp status toggle: click cycles Not checked -> Has WhatsApp -> No WhatsApp -> Not checked
+    const WHATSAPP_TOGGLE_CYCLE = ['', 'yes', 'no'];
     const WHATSAPP_TOGGLE_LABELS = {
-        no: { text: 'No WhatsApp', title: 'No WhatsApp — click to set Has WhatsApp' },
+        '': { text: 'WhatsApp?', title: 'WhatsApp status not checked — click to set Has WhatsApp' },
         yes: { text: 'WhatsApp ✓', title: 'Has WhatsApp — click to set No WhatsApp' },
+        no: { text: 'No WhatsApp', title: 'No WhatsApp — click to clear WhatsApp status' },
     };
     document.querySelectorAll('.whatsapp-status-form').forEach((form) => {
         const button = form.querySelector('.whatsapp-toggle');
@@ -344,10 +345,10 @@
         }
 
         const paint = (value) => {
-            const normalized = value === 'yes' ? 'yes' : 'no';
+            const normalized = value === 'yes' || value === 'no' ? value : '';
             input.value = normalized;
             const meta = WHATSAPP_TOGGLE_LABELS[normalized];
-            button.className = `whatsapp-toggle wa-${normalized}`;
+            button.className = `whatsapp-toggle${normalized ? ` wa-${normalized}` : ''}`;
             button.textContent = meta.text;
             button.title = meta.title;
             button.setAttribute('aria-label', `WhatsApp status: ${meta.text}. ${meta.title}`);
@@ -390,139 +391,6 @@
             }
         });
     });
-
-    // Auto-check WhatsApp numbers in batches (WAValidator API through the Laravel backend)
-    const autoCheckWhatsAppBtn = document.getElementById('autoCheckWhatsAppBtn');
-    if (autoCheckWhatsAppBtn) {
-        const autoCheckLabel = document.getElementById('autoCheckWhatsAppLabel');
-        const defaultLabel = autoCheckLabel ? autoCheckLabel.textContent : 'Check WhatsApp';
-        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
-            || document.querySelector('#bulk-form input[name="_token"]')?.value
-            || '';
-        const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
-
-        const setAutoCheckLabel = (text) => {
-            if (autoCheckLabel) {
-                autoCheckLabel.textContent = text;
-            }
-        };
-
-        const postAutoCheck = async (payload) => {
-            for (let attempt = 0; attempt < 4; attempt += 1) {
-                const response = await window.fetch(autoCheckWhatsAppBtn.dataset.url, {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: {
-                        Accept: 'application/json',
-                        'Content-Type': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRF-TOKEN': csrfToken,
-                    },
-                    body: JSON.stringify(payload),
-                });
-                const data = await response.json().catch(() => ({}));
-
-                if (response.status === 429 && data.retry_after) {
-                    const waitSeconds = Number(data.retry_after) || 30;
-                    if (waitSeconds > 180) {
-                        throw new Error(data.message || `Rate limit reached. Try again in ${waitSeconds} seconds.`);
-                    }
-                    setAutoCheckLabel(`Waiting ${waitSeconds}s (rate limit)…`);
-                    await sleep(waitSeconds * 1000);
-                    setAutoCheckLabel(defaultLabel);
-                    continue;
-                }
-
-                if (!response.ok || data.ok === false) {
-                    throw new Error(data.message || 'WhatsApp check failed. Please try again.');
-                }
-
-                return data;
-            }
-
-            throw new Error('WhatsApp checker rate limit reached. Please try again shortly.');
-        };
-
-        autoCheckWhatsAppBtn.addEventListener('click', async () => {
-            if (autoCheckWhatsAppBtn.disabled) {
-                return;
-            }
-
-            const selectedIds = Array.from(document.querySelectorAll('[data-row-checkbox]:checked'))
-                .map((checkbox) => Number(checkbox.value))
-                .filter((value) => Number.isInteger(value) && value > 0);
-            const pendingCount = Number(autoCheckWhatsAppBtn.dataset.pending || 0);
-
-            if (selectedIds.length === 0 && pendingCount === 0) {
-                showToast('No unchecked phone numbers left. Select rows to re-check them.', 'info');
-                return;
-            }
-
-            const targetCount = selectedIds.length > 0 ? selectedIds.length : pendingCount;
-            const scopeText = selectedIds.length > 0
-                ? `${selectedIds.length} selected lead${selectedIds.length === 1 ? '' : 's'}`
-                : `${pendingCount} unchecked lead${pendingCount === 1 ? '' : 's'}`;
-            if (!window.confirm(`Check WhatsApp for ${scopeText}? Each checked number uses 1 WAValidator credit.`)) {
-                return;
-            }
-
-            autoCheckWhatsAppBtn.disabled = true;
-            let checked = 0;
-            let hasWhatsApp = 0;
-            let noWhatsApp = 0;
-            let skipped = 0;
-
-            const addTotals = (data) => {
-                checked += Number(data.checked || 0);
-                hasWhatsApp += Number(data.has_whatsapp || 0);
-                noWhatsApp += Number(data.no_whatsapp || 0);
-                skipped += Number(data.skipped || 0);
-            };
-
-            try {
-                if (selectedIds.length > 0) {
-                    for (let index = 0; index < selectedIds.length; index += 100) {
-                        const chunk = selectedIds.slice(index, index + 100);
-                        setAutoCheckLabel(`Checking ${Math.min(index + chunk.length, selectedIds.length)}/${selectedIds.length}…`);
-                        const data = await postAutoCheck({ ids: chunk });
-                        addTotals(data);
-                    }
-                } else {
-                    let remaining = pendingCount;
-                    let guard = 0;
-                    while (remaining > 0 && guard < 25) {
-                        guard += 1;
-                        setAutoCheckLabel(`Checking ${checked}/${pendingCount}…`);
-                        const data = await postAutoCheck({});
-                        addTotals(data);
-                        remaining = Number(data.remaining || 0);
-                        if (Number(data.checked || 0) === 0 && remaining > 0) {
-                            throw new Error(data.message || 'No numbers could be checked right now. Please try again later.');
-                        }
-                    }
-                    if (remaining > 0) {
-                        throw new Error('Stopped early — too many batches were needed. Try again to continue checking the remaining leads.');
-                    }
-                }
-
-                if (checked === 0) {
-                    showToast('No numbers were checked — the service returned errors. Try again later.', 'warn');
-                    return;
-                }
-
-                const summary = `WhatsApp check complete: ${hasWhatsApp} has WhatsApp, ${noWhatsApp} no WhatsApp${skipped > 0 ? `, ${skipped} skipped` : ''}.`;
-                showToast(summary, 'success');
-                window.setTimeout(() => window.location.reload(), 900);
-            } catch (error) {
-                const message = error instanceof Error ? error.message : 'WhatsApp check failed. Please try again.';
-                showToast(message, 'error');
-                window.alert(message);
-            } finally {
-                autoCheckWhatsAppBtn.disabled = false;
-                setAutoCheckLabel(defaultLabel);
-            }
-        });
-    }
 
     // Confirm destructive forms
     document.querySelectorAll('form[data-confirm]').forEach((form) => {

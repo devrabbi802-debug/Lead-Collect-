@@ -5,13 +5,11 @@ namespace App\Http\Controllers;
 use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
 use App\Enums\WhatsAppStatus;
-use App\Exceptions\WhatsAppCheckerException;
 use App\Http\Requests\LeadRequest;
 use App\Models\Lead;
 use App\Models\LeadNote;
 use App\Models\Tag;
 use App\Services\LeadExporter;
-use App\Services\WhatsAppChecker;
 use App\Support\LeadNormalizer;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,11 +43,6 @@ class LeadController extends Controller
             'statuses' => LeadStatus::cases(),
             'contactMethods' => ContactMethod::cases(),
             'whatsappStatuses' => WhatsAppStatus::cases(),
-            'pendingWhatsAppCount' => Lead::query()
-                ->whereNotNull('phone')
-                ->where('phone', '!=', '')
-                ->whereNull('whatsapp_checked_at')
-                ->count(),
             'tags' => Tag::query()->orderBy('name')->get(),
             'categories' => Lead::query()->whereNotNull('category')->where('category', '!=', '')->distinct()->orderBy('category')->pluck('category'),
             'locations' => Lead::query()->whereNotNull('search_location')->where('search_location', '!=', '')->distinct()->orderBy('search_location')->pluck('search_location'),
@@ -75,7 +68,6 @@ class LeadController extends Controller
     {
         $lead = new Lead([
             'status' => LeadStatus::New,
-            'whatsapp_status' => WhatsAppStatus::No,
             'emails' => [],
             'socials' => [],
         ]);
@@ -232,11 +224,13 @@ class LeadController extends Controller
         ]);
 
         $rawStatus = $validated['whatsapp_status'] ?? null;
-        $status = $rawStatus !== null ? WhatsAppStatus::from($rawStatus) : WhatsAppStatus::No;
+        $status = $rawStatus !== null ? WhatsAppStatus::from($rawStatus) : null;
 
         $lead->changeWhatsAppStatus($status);
 
-        $message = 'WhatsApp status: '.$status->label().'.';
+        $message = $status !== null
+            ? 'WhatsApp status: '.$status->label().'.'
+            : 'WhatsApp status cleared.';
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -249,130 +243,6 @@ class LeadController extends Controller
         }
 
         return back()->with('status', $message);
-    }
-
-    public function checkWhatsApp(Request $request, WhatsAppChecker $checker): JsonResponse
-    {
-        if (! $checker->configured()) {
-            return response()->json([
-                'ok' => false,
-                'message' => 'WhatsApp auto-check is not configured. Add MAPLEAD_WAVALIDATOR_API_KEY to lead-manager/.env and run php artisan config:clear.',
-            ], 422);
-        }
-
-        $validated = $request->validate([
-            'ids' => ['nullable', 'array', 'max:100'],
-            'ids.*' => ['integer'],
-        ]);
-
-        $ids = array_values(array_map('intval', $validated['ids'] ?? []));
-        $batchSize = max(1, min(100, (int) config('maplead.whatsapp_checker.batch_size', 100)));
-
-        if ($ids !== []) {
-            $leads = Lead::query()->whereIn('id', $ids)->orderBy('id')->get();
-            $remaining = 0;
-        } else {
-            $leads = Lead::query()
-                ->whereNotNull('phone')
-                ->where('phone', '!=', '')
-                ->whereNull('whatsapp_checked_at')
-                ->orderBy('id')
-                ->limit($batchSize)
-                ->get();
-            $remaining = Lead::query()
-                ->whereNotNull('phone')
-                ->where('phone', '!=', '')
-                ->whereNull('whatsapp_checked_at')
-                ->count();
-        }
-
-        if ($leads->isEmpty()) {
-            return response()->json([
-                'ok' => true,
-                'checked' => 0,
-                'has_whatsapp' => 0,
-                'no_whatsapp' => 0,
-                'skipped' => 0,
-                'remaining' => 0,
-                'credits_remaining' => null,
-                'message' => 'Everything is already checked.',
-            ]);
-        }
-
-        $numbers = [];
-        $leadsByNumber = [];
-        $invalidLeads = [];
-
-        foreach ($leads as $lead) {
-            $number = $lead->whatsappNumber();
-            if ($number === '' || strlen($number) < 7 || strlen($number) > 15) {
-                $invalidLeads[] = $lead;
-
-                continue;
-            }
-
-            $numbers[$number] = true;
-            $leadsByNumber[$number][] = $lead;
-        }
-
-        $check = ['results' => [], 'credits_remaining' => null];
-        if ($numbers !== []) {
-            try {
-                $check = $checker->check(array_keys($numbers));
-            } catch (WhatsAppCheckerException $exception) {
-                return response()->json([
-                    'ok' => false,
-                    'message' => $exception->getMessage(),
-                    'retry_after' => $exception->retryAfter,
-                ], $exception->retryAfter !== null ? 429 : 502);
-            }
-        }
-
-        $hasWhatsApp = 0;
-        $noWhatsApp = 0;
-        $skipped = 0;
-
-        foreach ($invalidLeads as $lead) {
-            $lead->applyWhatsAppCheck(WhatsAppStatus::No);
-            $skipped++;
-        }
-
-        foreach ($check['results'] as $number => $exists) {
-            $status = $exists ? WhatsAppStatus::Yes : WhatsAppStatus::No;
-
-            foreach ($leadsByNumber[$number] ?? [] as $lead) {
-                $lead->applyWhatsAppCheck($status);
-                if ($exists) {
-                    $hasWhatsApp++;
-                } else {
-                    $noWhatsApp++;
-                }
-            }
-        }
-
-        if ($ids === []) {
-            $remaining = Lead::query()
-                ->whereNotNull('phone')
-                ->where('phone', '!=', '')
-                ->whereNull('whatsapp_checked_at')
-                ->count();
-        }
-
-        $processed = $hasWhatsApp + $noWhatsApp + $skipped;
-        $message = $processed > 0
-            ? "Checked {$processed} lead(s): {$hasWhatsApp} has WhatsApp, {$noWhatsApp} no WhatsApp".($skipped > 0 ? ", {$skipped} skipped" : '').'.'
-            : 'No numbers were checked — the WhatsApp checker returned errors. Try again later.';
-
-        return response()->json([
-            'ok' => true,
-            'checked' => $processed,
-            'has_whatsapp' => $hasWhatsApp,
-            'no_whatsapp' => $noWhatsApp,
-            'skipped' => $skipped,
-            'remaining' => $remaining,
-            'credits_remaining' => $check['credits_remaining'],
-            'message' => $message,
-        ]);
     }
 
     public function toggleStar(Lead $lead): RedirectResponse
@@ -455,7 +325,7 @@ class LeadController extends Controller
      */
     public function bulk(Request $request): RedirectResponse
     {
-        $actions = ['star', 'unstar', 'add_tag', 'remove_tag', 'delete', 'contact:clear'];
+        $actions = ['star', 'unstar', 'add_tag', 'remove_tag', 'delete', 'contact:clear', 'whatsapp:clear'];
         foreach (LeadStatus::cases() as $status) {
             $actions[] = 'status:'.$status->value;
         }
@@ -530,6 +400,14 @@ class LeadController extends Controller
 
         if (str_starts_with($action, 'whatsapp:')) {
             $rawStatus = substr($action, 9);
+            if ($rawStatus === 'clear') {
+                foreach ($leads as $lead) {
+                    $lead->changeWhatsAppStatus(null);
+                }
+
+                return back()->with('status', "WhatsApp status cleared on {$count} lead(s).");
+            }
+
             $whatsappStatus = WhatsAppStatus::tryFrom($rawStatus);
             if ($whatsappStatus === null) {
                 throw ValidationException::withMessages(['action' => 'Unknown WhatsApp status.']);
@@ -678,7 +556,7 @@ class LeadController extends Controller
                 : null,
             'status' => $validated['status'],
             'contact_method' => $validated['contact_method'] ?? null,
-            'whatsapp_status' => $validated['whatsapp_status'] ?? WhatsAppStatus::No->value,
+            'whatsapp_status' => $validated['whatsapp_status'] ?? null,
             'is_starred' => $request->boolean('is_starred'),
             'follow_up_at' => ! empty($validated['follow_up_at'])
                 ? Carbon::parse($validated['follow_up_at'])->toDateString()

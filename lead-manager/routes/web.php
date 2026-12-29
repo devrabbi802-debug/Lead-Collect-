@@ -22,7 +22,6 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/leads/create', [LeadController::class, 'create'])->name('leads.create');
     Route::post('/leads', [LeadController::class, 'store'])->name('leads.store');
     Route::post('/leads/bulk', [LeadController::class, 'bulk'])->name('leads.bulk');
-    Route::post('/leads/whatsapp-check', [LeadController::class, 'checkWhatsApp'])->name('leads.whatsapp-check');
     Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
     Route::get('/leads/{lead}', [LeadController::class, 'show'])->name('leads.show');
     Route::get('/leads/{lead}/edit', [LeadController::class, 'edit'])->name('leads.edit');

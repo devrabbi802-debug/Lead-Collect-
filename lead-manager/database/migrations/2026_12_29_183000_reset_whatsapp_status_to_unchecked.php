@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         DB::table('leads')
-            ->whereNull('whatsapp_status')
-            ->update(['whatsapp_status' => WhatsAppStatus::No->value]);
+            ->where('whatsapp_status', WhatsAppStatus::No->value)
+            ->update(['whatsapp_status' => null]);
     }
 
     /**
@@ -21,6 +21,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        // Data migration: existing leads keep their saved status.
+        // Data migration: manual WhatsApp statuses are not reverted.
     }
 };

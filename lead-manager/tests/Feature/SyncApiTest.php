@@ -116,8 +116,8 @@ class SyncApiTest extends TestCase
         $response->assertJsonPath('leads.1.status', 'new');
         $response->assertJsonPath('leads.1.contactMethod', null);
         $response->assertJsonPath('leads.1.contactMethodLabel', null);
-        $response->assertJsonPath('leads.1.whatsappStatus', 'no');
-        $response->assertJsonPath('leads.1.whatsappStatusLabel', 'No WhatsApp');
+        $response->assertJsonPath('leads.1.whatsappStatus', null);
+        $response->assertJsonPath('leads.1.whatsappStatusLabel', null);
         $response->assertJsonPath('leads.1.tags', []);
         $this->assertStringContainsString('"socials":{}', (string) $response->getContent());
     }

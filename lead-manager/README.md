@@ -96,8 +96,7 @@ Each import is saved in **Import history** with its filename, who imported it, c
 - **WhatsApp on phone click** – clicking any phone number (Leads table, Dashboard recent leads, lead page) opens official **WhatsApp Web** (`https://web.whatsapp.com/send?phone=<number>&text=…`) in a new tab with a prefilled message, e.g. *“Hello Smiles On Eglinton, I came across your business on Google Maps…”*. Using WhatsApp Web directly avoids `wa.me` handing off to a *WhatsApp Beta* app installed/registered on Windows. Numbers without a country code get the default one; local `0…` numbers and `00…` international prefixes are normalized. Change the message, country code or link target in `.env` (see Configuration); Ctrl+click still copies the plain phone number.
 - **Pipeline statuses** – New → Contacted → Qualified → Converted / Lost. Moving a lead beyond New stamps *Last contacted* the first time.
 - **Contacted via** – track the outreach channel separately with **WhatsApp**, **Email**, **Instagram** or **Other** (optional). Change it inline from the Leads table dropdown, in bulk, on the lead page or in the add/edit form; setting a channel also stamps *Last contacted* the first time.
-- **WhatsApp status** – every lead defaults to **No WhatsApp**; click the toggle button beside the phone number in the Leads table to switch between **No WhatsApp** and **WhatsApp ✓** (has WhatsApp), inline without reloading. Also available in bulk, on the lead page, in the add/edit form and as a filter.
-- **Automatic WhatsApp check** – with a [WAValidator](https://wavalidator.com/api-docs/) API key, click **Check WhatsApp** on the Leads page. It checks every unchecked lead with a phone number in batches (or only the selected rows when checkboxes are ticked), updates `No WhatsApp` / `WhatsApp ✓` automatically, remembers `whatsapp_checked_at` so already-checked leads are skipped next time, and retries politely if WAValidator rate-limits. Each checked number costs 1 WAValidator credit (duplicate numbers are checked once). Configure `MAPLEAD_WAVALIDATOR_API_KEY` in `.env`; without it the button shows a setup message.
+- **WhatsApp status (manual)** – new leads start as **Not checked** (`WhatsApp?`); click the toggle button beside the phone number in the Leads table to cycle **WhatsApp?** → **WhatsApp ✓** (has WhatsApp) → **No WhatsApp** → **WhatsApp?**, inline without reloading. Also available in bulk, on the lead page, in the add/edit form and as a filter. Automatic registration checking is not built in because it needs a paid/unofficial WhatsApp checking service.
 - **Manual add/edit** – create or edit any field; website/URLs are validated and normalized, emails parsed one per line, socials sanitized.
 - **Tags** – create/rename/recolour/delete on the **Tags** page, or type a new/existing tag directly on a lead page. Deleting a tag never deletes leads.
 - **Export** – Excel (`.xlsx`) or CSV for the current filter or selection. The workbook keeps MapLead's original 23 columns (hyperlinks, formatting, frozen header, auto-filter) and appends `Status`, `Contacted Via`, `WhatsApp`, `Tags`, `Follow Up`, `Starred`, `Notes`. Exports can be re-imported into MapLead Manager (or opened in Excel).
@@ -134,8 +133,6 @@ All standard Laravel settings live in `.env`.
 | `MAPLEAD_WHATSAPP_COUNTRY_CODE` | Country code added to local phone numbers starting with `0` (default `880` for Bangladesh). Numbers with `+`, `00`, or an existing country code are used as-is. |
 | `MAPLEAD_WHATSAPP_MESSAGE` | Prefilled WhatsApp text for phone clicks. Placeholders: `{name}`, `{category}`, `{location}`. Set it to empty to open WhatsApp without any text. |
 | `MAPLEAD_WHATSAPP_TARGET` | Where phone clicks open: `web` (default) = official WhatsApp Web link; `app` = `whatsapp://send?phone=…` (installed desktop app — Windows uses whichever app is set as the `whatsapp` handler, so pick official WhatsApp there if WhatsApp Beta is installed); `wa_me` = `https://wa.me/…` redirect. |
-| `MAPLEAD_WAVALIDATOR_API_KEY` | API key for automatic WhatsApp number checking via WAValidator (1 credit per checked number). Leave empty to disable the **Check WhatsApp** button with a setup message. |
-| `MAPLEAD_WAVALIDATOR_BASE_URL` / `MAPLEAD_WAVALIDATOR_BATCH_SIZE` | Optional overrides for the checker endpoint (default `https://wavalidator.com/api/v1`) and batch size (1–100, default 100). |
 | `DB_CONNECTION` | `sqlite` by default. Switch to `mysql`/`pgsql`/`mariadb` and set the usual `DB_*` values if preferred; then run `php artisan migrate --seed`. |
 
 - **Authentication** is a simple session login for the seeded admin; public registration is intentionally disabled. Create additional users with `php artisan tinker` or by extending the seeder.
@@ -147,7 +144,7 @@ All standard Laravel settings live in `.env`.
 ## Tests
 
 ```bash
-php artisan test            # 77 tests, 696 assertions (SQLite in-memory, offline)
+php artisan test            # 71 tests, 665 assertions (SQLite in-memory, offline)
 php artisan test --filter=LeadImportTest
 ```
 

@@ -425,13 +425,13 @@ class LeadManagementTest extends TestCase
             ->assertOk()
             ->assertJson([
                 'ok' => true,
-                'whatsapp_status' => 'no',
-                'whatsapp_status_label' => 'No WhatsApp',
-                'whatsapp_status_tone' => 'no',
-                'message' => 'WhatsApp status: No WhatsApp.',
+                'whatsapp_status' => null,
+                'whatsapp_status_label' => null,
+                'whatsapp_status_tone' => null,
+                'message' => 'WhatsApp status cleared.',
             ]);
 
-        $this->assertSame(WhatsAppStatus::No, $lead->fresh()->whatsapp_status);
+        $this->assertNull($lead->fresh()->whatsapp_status);
     }
 
     public function test_whatsapp_status_can_be_updated_filtered_and_bulk_updated(): void
@@ -456,10 +456,8 @@ class LeadManagementTest extends TestCase
         $this->actingAs($user)
             ->get(route('leads.index'))
             ->assertOk()
-            ->assertSee('No WhatsApp')
-            ->assertSee('WhatsApp ✓')
-            ->assertSee('whatsapp-toggle', false)
-            ->assertDontSee('WhatsApp?');
+            ->assertSee('WhatsApp?')
+            ->assertSee('whatsapp-toggle', false);
 
         $this->actingAs($user)
             ->from(route('leads.index'))
@@ -481,8 +479,15 @@ class LeadManagementTest extends TestCase
         $this->actingAs($user)
             ->get(route('leads.index', ['whatsapp_status' => 'no']))
             ->assertOk()
-            ->assertSee($noneLead->name)
             ->assertSee($unknownLead->name)
+            ->assertDontSee($noneLead->name)
+            ->assertDontSee($yesLead->name);
+
+        $this->actingAs($user)
+            ->get(route('leads.index', ['whatsapp_status' => 'none']))
+            ->assertOk()
+            ->assertSee($noneLead->name)
+            ->assertDontSee($unknownLead->name)
             ->assertDontSee($yesLead->name);
 
         $this->actingAs($user)
@@ -502,6 +507,12 @@ class LeadManagementTest extends TestCase
             ->assertRedirect();
         $this->assertSame(WhatsAppStatus::Yes, $unknownLead->fresh()->whatsapp_status);
         $this->assertSame(WhatsAppStatus::No, $yesLead->fresh()->whatsapp_status);
+
+        $this->actingAs($user)
+            ->post(route('leads.bulk'), ['ids' => [$yesLead->id], 'action' => 'whatsapp:clear'])
+            ->assertRedirect();
+        $this->assertNull($yesLead->fresh()->whatsapp_status);
+        $this->assertSame(WhatsAppStatus::Yes, $unknownLead->fresh()->whatsapp_status);
     }
 
     public function test_contact_method_can_be_updated_filtered_and_bulk_updated(): void

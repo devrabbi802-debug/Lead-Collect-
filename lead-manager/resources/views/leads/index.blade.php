@@ -14,9 +14,6 @@
     <a href="{{ route('leads.export', $exportQuery('csv')) }}" class="btn btn-secondary">
         <x-icon name="download" /> <span class="hide-sm">CSV</span>
     </a>
-    <button type="button" class="btn btn-secondary" id="autoCheckWhatsAppBtn" data-url="{{ route('leads.whatsapp-check') }}" data-pending="{{ $pendingWhatsAppCount }}" title="Automatically check WhatsApp availability (uses WAValidator credits)">
-        <x-icon name="whatsapp" /> <span class="hide-sm" id="autoCheckWhatsAppLabel">Check WhatsApp</span>
-    </button>
     <a href="{{ route('leads.create') }}" class="btn btn-primary">
         <x-icon name="plus" /> Add lead
     </a>
@@ -94,6 +91,7 @@
                     @foreach ($whatsappStatuses as $whatsappStatus)
                         <option value="{{ $whatsappStatus->value }}" @selected(($filters['whatsapp_status'] ?? '') === $whatsappStatus->value)>{{ $whatsappStatus->label() }}</option>
                     @endforeach
+                    <option value="none" @selected(($filters['whatsapp_status'] ?? '') === 'none')>Not checked</option>
                 </select>
             </div>
 
@@ -219,6 +217,7 @@
                     @foreach ($whatsappStatuses as $whatsappStatus)
                         <option value="whatsapp:{{ $whatsappStatus->value }}">Set WhatsApp: {{ $whatsappStatus->label() }}</option>
                     @endforeach
+                    <option value="whatsapp:clear">Clear WhatsApp status</option>
                 </optgroup>
                 <optgroup label="Organise">
                     <option value="star">Star</option>
@@ -322,12 +321,17 @@
                                             <div class="phone-line">
                                                 @if ($whatsappUrl !== '')
                                                     <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer" class="whatsapp-link" title="Open WhatsApp chat with {{ $lead->name }}" data-copy-text="{{ $lead->phone }}"><x-icon name="whatsapp" /> {{ $lead->phone }}</a>
-                                                    @php $waStatus = $lead->whatsapp_status ?? \App\Enums\WhatsAppStatus::No; @endphp
                                                     <form method="POST" action="{{ route('leads.whatsapp-status', $lead) }}" class="whatsapp-status-form">
                                                         @csrf
                                                         @method('PATCH')
-                                                        <input type="hidden" name="whatsapp_status" value="{{ $waStatus->value }}">
-                                                        <button type="submit" class="whatsapp-toggle wa-{{ $waStatus->tone() }}" title="{{ $waStatus->label() }} — click to change" aria-label="WhatsApp status for {{ $lead->name }}: {{ $waStatus->shortLabel() }}">{{ $waStatus->shortLabel() }}</button>
+                                                        <input type="hidden" name="whatsapp_status" value="{{ $lead->whatsapp_status?->value ?? '' }}">
+                                                        @php
+                                                            $waLabel = $lead->whatsapp_status?->shortLabel() ?? 'WhatsApp?';
+                                                            $waTitle = $lead->whatsapp_status
+                                                                ? $lead->whatsapp_status->label().' — click to change'
+                                                                : 'WhatsApp status not checked — click to set Has WhatsApp';
+                                                        @endphp
+                                                        <button type="submit" class="whatsapp-toggle {{ $lead->whatsapp_status ? 'wa-'.$lead->whatsapp_status->tone() : '' }}" title="{{ $waTitle }}" aria-label="WhatsApp status for {{ $lead->name }}: {{ $waLabel }}">{{ $waLabel }}</button>
                                                     </form>
                                                 @else
                                                     <a href="tel:{{ preg_replace('/[^0-9+]/', '', $lead->phone) }}" data-copy-text="{{ $lead->phone }}"><x-icon name="phone" /> {{ $lead->phone }}</a>

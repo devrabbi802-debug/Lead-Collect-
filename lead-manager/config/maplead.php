@@ -56,21 +56,4 @@ return [
         'target' => env('MAPLEAD_WHATSAPP_TARGET', 'web'),
     ],
 
-    /*
-    |--------------------------------------------------------------------------
-    | Automatic WhatsApp number check (WAValidator)
-    |--------------------------------------------------------------------------
-    |
-    | Used by the "Check WhatsApp" button on the Leads page to check numbers
-    | automatically. Create an API key at https://wavalidator.com and add it
-    | to .env. Each checked number costs 1 credit.
-    |
-    */
-
-    'whatsapp_checker' => [
-        'api_key' => env('MAPLEAD_WAVALIDATOR_API_KEY', ''),
-        'base_url' => env('MAPLEAD_WAVALIDATOR_BASE_URL', 'https://wavalidator.com/api/v1'),
-        'batch_size' => min(100, max(1, (int) env('MAPLEAD_WAVALIDATOR_BATCH_SIZE', 100))),
-    ],
-
 ];

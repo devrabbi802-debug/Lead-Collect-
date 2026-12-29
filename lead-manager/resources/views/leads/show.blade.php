@@ -344,8 +344,9 @@
                         <label for="side-whatsapp-status">WhatsApp</label>
                         <div class="inline-control">
                             <select id="side-whatsapp-status" name="whatsapp_status" class="select">
+                                <option value="">Not checked</option>
                                 @foreach ($whatsappStatuses as $whatsappStatus)
-                                    <option value="{{ $whatsappStatus->value }}" @selected(($lead->whatsapp_status ?? \App\Enums\WhatsAppStatus::No) === $whatsappStatus)>{{ $whatsappStatus->label() }}</option>
+                                    <option value="{{ $whatsappStatus->value }}" @selected($lead->whatsapp_status === $whatsappStatus)>{{ $whatsappStatus->label() }}</option>
                                 @endforeach
                             </select>
                             <button type="submit" class="btn btn-primary btn-sm">Save</button>
