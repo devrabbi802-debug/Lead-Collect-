@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
+use App\Enums\WhatsAppStatus;
 use App\Http\Requests\LeadRequest;
 use App\Models\Lead;
 use App\Models\LeadNote;
@@ -41,6 +42,7 @@ class LeadController extends Controller
             'filters' => $filters,
             'statuses' => LeadStatus::cases(),
             'contactMethods' => ContactMethod::cases(),
+            'whatsappStatuses' => WhatsAppStatus::cases(),
             'tags' => Tag::query()->orderBy('name')->get(),
             'categories' => Lead::query()->whereNotNull('category')->where('category', '!=', '')->distinct()->orderBy('category')->pluck('category'),
             'locations' => Lead::query()->whereNotNull('search_location')->where('search_location', '!=', '')->distinct()->orderBy('search_location')->pluck('search_location'),
@@ -66,6 +68,7 @@ class LeadController extends Controller
     {
         $lead = new Lead([
             'status' => LeadStatus::New,
+            'whatsapp_status' => WhatsAppStatus::No,
             'emails' => [],
             'socials' => [],
         ]);
@@ -74,6 +77,7 @@ class LeadController extends Controller
             'lead' => $lead,
             'statuses' => LeadStatus::cases(),
             'contactMethods' => ContactMethod::cases(),
+            'whatsappStatuses' => WhatsAppStatus::cases(),
         ]);
     }
 
@@ -110,6 +114,7 @@ class LeadController extends Controller
             'lead' => $lead,
             'statuses' => LeadStatus::cases(),
             'contactMethods' => ContactMethod::cases(),
+            'whatsappStatuses' => WhatsAppStatus::cases(),
             'tags' => Tag::query()->orderBy('name')->get(),
         ]);
     }
@@ -122,6 +127,7 @@ class LeadController extends Controller
             'lead' => $lead,
             'statuses' => LeadStatus::cases(),
             'contactMethods' => ContactMethod::cases(),
+            'whatsappStatuses' => WhatsAppStatus::cases(),
         ]);
     }
 
@@ -205,6 +211,32 @@ class LeadController extends Controller
                 'contact_method' => $lead->contact_method?->value,
                 'contact_method_label' => $lead->contact_method?->label(),
                 'contact_method_tone' => $lead->contact_method?->tone(),
+                'message' => $message,
+            ]);
+        }
+
+        return back()->with('status', $message);
+    }
+
+    public function updateWhatsAppStatus(Request $request, Lead $lead): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'whatsapp_status' => ['nullable', Rule::enum(WhatsAppStatus::class)],
+        ]);
+
+        $rawStatus = $validated['whatsapp_status'] ?? null;
+        $status = $rawStatus !== null ? WhatsAppStatus::from($rawStatus) : WhatsAppStatus::No;
+
+        $lead->changeWhatsAppStatus($status);
+
+        $message = 'WhatsApp status: '.$status->label().'.';
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'whatsapp_status' => $lead->whatsapp_status?->value,
+                'whatsapp_status_label' => $lead->whatsapp_status?->label(),
+                'whatsapp_status_tone' => $lead->whatsapp_status?->tone(),
                 'message' => $message,
             ]);
         }
@@ -299,6 +331,9 @@ class LeadController extends Controller
         foreach (ContactMethod::cases() as $method) {
             $actions[] = 'contact:'.$method->value;
         }
+        foreach (WhatsAppStatus::cases() as $whatsappStatus) {
+            $actions[] = 'whatsapp:'.$whatsappStatus->value;
+        }
 
         $validated = $request->validate([
             'ids' => ['required', 'array', 'min:1'],
@@ -362,6 +397,20 @@ class LeadController extends Controller
             return back()->with('status', "{$count} lead(s) marked contacted via {$method->label()}.");
         }
 
+        if (str_starts_with($action, 'whatsapp:')) {
+            $rawStatus = substr($action, 9);
+            $whatsappStatus = WhatsAppStatus::tryFrom($rawStatus);
+            if ($whatsappStatus === null) {
+                throw ValidationException::withMessages(['action' => 'Unknown WhatsApp status.']);
+            }
+
+            foreach ($leads as $lead) {
+                $lead->changeWhatsAppStatus($whatsappStatus);
+            }
+
+            return back()->with('status', "{$count} lead(s) marked {$whatsappStatus->label()}.");
+        }
+
         $tag = Tag::query()->find($validated['tag_id'] ?? null);
         if ($tag === null) {
             throw ValidationException::withMessages(['tag_id' => 'Choose a tag for the add/remove tag action.']);
@@ -422,6 +471,7 @@ class LeadController extends Controller
             'q' => trim((string) $request->query('q', '')),
             'status' => (string) $request->query('status', ''),
             'contact_method' => (string) $request->query('contact_method', ''),
+            'whatsapp_status' => (string) $request->query('whatsapp_status', ''),
             'email' => (string) $request->query('email', ''),
             'website' => (string) $request->query('website', ''),
             'phone' => (string) $request->query('phone', ''),
@@ -497,6 +547,7 @@ class LeadController extends Controller
                 : null,
             'status' => $validated['status'],
             'contact_method' => $validated['contact_method'] ?? null,
+            'whatsapp_status' => $validated['whatsapp_status'] ?? WhatsAppStatus::No->value,
             'is_starred' => $request->boolean('is_starred'),
             'follow_up_at' => ! empty($validated['follow_up_at'])
                 ? Carbon::parse($validated['follow_up_at'])->toDateString()

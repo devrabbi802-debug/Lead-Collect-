@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\LeadStatus;
+use App\Enums\WhatsAppStatus;
 use App\Models\Lead;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -40,6 +41,7 @@ class LeadFactory extends Factory
             'search_location' => fake()->city(),
             'collected_at' => now()->subDays(fake()->numberBetween(0, 20)),
             'status' => LeadStatus::New,
+            'whatsapp_status' => WhatsAppStatus::No,
             'is_starred' => false,
             'follow_up_at' => null,
             'last_contacted_at' => null,

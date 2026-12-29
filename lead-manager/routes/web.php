@@ -29,6 +29,7 @@ Route::middleware('auth')->group(function (): void {
     Route::delete('/leads/{lead}', [LeadController::class, 'destroy'])->name('leads.destroy');
     Route::patch('/leads/{lead}/status', [LeadController::class, 'updateStatus'])->name('leads.status');
     Route::patch('/leads/{lead}/contact-method', [LeadController::class, 'updateContactMethod'])->name('leads.contact-method');
+    Route::patch('/leads/{lead}/whatsapp-status', [LeadController::class, 'updateWhatsAppStatus'])->name('leads.whatsapp-status');
     Route::patch('/leads/{lead}/star', [LeadController::class, 'toggleStar'])->name('leads.star');
     Route::patch('/leads/{lead}/follow-up', [LeadController::class, 'updateFollowUp'])->name('leads.follow-up');
     Route::post('/leads/{lead}/notes', [LeadController::class, 'storeNote'])->name('leads.notes.store');

@@ -227,6 +227,18 @@
                     </div>
 
                     <div class="field">
+                        <label for="whatsapp_status">WhatsApp</label>
+                        <select id="whatsapp_status" name="whatsapp_status" class="select @error('whatsapp_status') is-invalid @enderror">
+                            @foreach ($whatsappStatuses as $whatsappStatus)
+                                <option value="{{ $whatsappStatus->value }}" @selected(old('whatsapp_status', $lead->whatsapp_status?->value ?? 'no') === $whatsappStatus->value)>{{ $whatsappStatus->label() }}</option>
+                            @endforeach
+                        </select>
+                        @error('whatsapp_status')
+                            <p class="field-error">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="field">
                         <label for="follow_up_at">Follow-up date</label>
                         <input id="follow_up_at" type="date" name="follow_up_at" value="{{ old('follow_up_at', $lead->follow_up_at?->format('Y-m-d')) }}" class="input @error('follow_up_at') is-invalid @enderror">
                         @error('follow_up_at')

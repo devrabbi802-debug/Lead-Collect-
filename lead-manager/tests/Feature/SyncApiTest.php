@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
+use App\Enums\WhatsAppStatus;
 use App\Models\Lead;
 use App\Models\Tag;
 use App\Models\User;
@@ -56,6 +57,7 @@ class SyncApiTest extends TestCase
             'collected_at' => '2026-12-20 10:15:00',
             'status' => LeadStatus::Contacted,
             'contact_method' => ContactMethod::WhatsApp,
+            'whatsapp_status' => WhatsAppStatus::Yes,
             'follow_up_at' => '2027-01-10',
             'last_contacted_at' => '2026-12-21 09:00:00',
         ]);
@@ -100,6 +102,8 @@ class SyncApiTest extends TestCase
         $response->assertJsonPath('leads.0.statusLabel', 'Contacted');
         $response->assertJsonPath('leads.0.contactMethod', 'whatsapp');
         $response->assertJsonPath('leads.0.contactMethodLabel', 'WhatsApp');
+        $response->assertJsonPath('leads.0.whatsappStatus', 'yes');
+        $response->assertJsonPath('leads.0.whatsappStatusLabel', 'Has WhatsApp');
         $response->assertJsonPath('leads.0.tags', ['Hot']);
         $response->assertJsonPath('leads.0.followUpAt', '2027-01-10');
         $this->assertStringStartsWith('2026-12-20T10:15:00', $response->json('leads.0.collectedAt'));
@@ -112,6 +116,8 @@ class SyncApiTest extends TestCase
         $response->assertJsonPath('leads.1.status', 'new');
         $response->assertJsonPath('leads.1.contactMethod', null);
         $response->assertJsonPath('leads.1.contactMethodLabel', null);
+        $response->assertJsonPath('leads.1.whatsappStatus', 'no');
+        $response->assertJsonPath('leads.1.whatsappStatusLabel', 'No WhatsApp');
         $response->assertJsonPath('leads.1.tags', []);
         $this->assertStringContainsString('"socials":{}', (string) $response->getContent());
     }

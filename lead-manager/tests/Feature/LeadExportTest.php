@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
+use App\Enums\WhatsAppStatus;
 use App\Models\Lead;
 use App\Models\Tag;
 use App\Models\User;
@@ -46,6 +47,7 @@ class LeadExportTest extends TestCase
             'collected_at' => '2026-12-20 10:15:00',
             'status' => LeadStatus::Contacted,
             'contact_method' => ContactMethod::WhatsApp,
+            'whatsapp_status' => WhatsAppStatus::Yes,
             'is_starred' => true,
             'follow_up_at' => '2027-01-10',
         ];
@@ -87,7 +89,8 @@ class LeadExportTest extends TestCase
             $this->assertSame('Logo URL', $headers[22]);
             $this->assertSame('Status', $headers[23]);
             $this->assertSame('Contacted Via', $headers[24]);
-            $this->assertSame('Notes', $headers[28]);
+            $this->assertSame('WhatsApp', $headers[25]);
+            $this->assertSame('Notes', $headers[29]);
 
             $this->assertSame('Exportable Coffee', $sheet->getCell('B2')->getValue());
             $this->assertSame('https://www.google.com/maps/place/Exportable+Coffee', $sheet->getCell('B2')->getHyperlink()->getUrl());
@@ -105,10 +108,11 @@ class LeadExportTest extends TestCase
             $this->assertSame('https://exportable.example.com/logo.png', $sheet->getCell('W2')->getValue());
             $this->assertSame('Contacted', $sheet->getCell('X2')->getValue());
             $this->assertSame('WhatsApp', $sheet->getCell('Y2')->getValue());
-            $this->assertSame('Hot', $sheet->getCell('Z2')->getValue());
-            $this->assertSame('2027-01-10', $sheet->getCell('AA2')->getValue());
-            $this->assertSame('Yes', $sheet->getCell('AB2')->getValue());
-            $this->assertSame("Called on Monday.\nInterested in a demo.", $sheet->getCell('AC2')->getValue());
+            $this->assertSame('Has WhatsApp', $sheet->getCell('Z2')->getValue());
+            $this->assertSame('Hot', $sheet->getCell('AA2')->getValue());
+            $this->assertSame('2027-01-10', $sheet->getCell('AB2')->getValue());
+            $this->assertSame('Yes', $sheet->getCell('AC2')->getValue());
+            $this->assertSame("Called on Monday.\nInterested in a demo.", $sheet->getCell('AD2')->getValue());
 
             $spreadsheet->disconnectWorksheets();
         } finally {
@@ -146,6 +150,7 @@ class LeadExportTest extends TestCase
         $this->assertSame('hello@exportable.example.com; sales@exportable.example.com', $row['Email(s)']);
         $this->assertSame('Contacted', $row['Status']);
         $this->assertSame('WhatsApp', $row['Contacted Via']);
+        $this->assertSame('Has WhatsApp', $row['WhatsApp']);
         $this->assertSame('Hot', $row['Tags']);
         $this->assertSame('2027-01-10', $row['Follow Up']);
         $this->assertSame('Line one; Line two', $row['Notes']);
@@ -217,6 +222,7 @@ class LeadExportTest extends TestCase
             $this->assertSame('2026-12-20 10:15:00', $imported->collected_at?->format('Y-m-d H:i:s'));
             $this->assertSame(LeadStatus::New, $imported->status);
             $this->assertNull($imported->contact_method);
+            $this->assertSame(WhatsAppStatus::No, $imported->whatsapp_status);
         } finally {
             @unlink($path);
         }

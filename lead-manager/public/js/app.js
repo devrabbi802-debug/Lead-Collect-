@@ -310,6 +310,67 @@
         });
     });
 
+    // WhatsApp status toggle: click switches between No WhatsApp (default) and Has WhatsApp
+    const WHATSAPP_TOGGLE_CYCLE = ['no', 'yes'];
+    const WHATSAPP_TOGGLE_LABELS = {
+        no: { text: 'No WhatsApp', title: 'No WhatsApp — click to set Has WhatsApp' },
+        yes: { text: 'WhatsApp ✓', title: 'Has WhatsApp — click to set No WhatsApp' },
+    };
+    document.querySelectorAll('.whatsapp-status-form').forEach((form) => {
+        const button = form.querySelector('.whatsapp-toggle');
+        const input = form.querySelector('input[name="whatsapp_status"]');
+        if (!button || !input) {
+            return;
+        }
+
+        const paint = (value) => {
+            const normalized = value === 'yes' ? 'yes' : 'no';
+            input.value = normalized;
+            const meta = WHATSAPP_TOGGLE_LABELS[normalized];
+            button.className = `whatsapp-toggle wa-${normalized}`;
+            button.textContent = meta.text;
+            button.title = meta.title;
+            button.setAttribute('aria-label', `WhatsApp status: ${meta.text}. ${meta.title}`);
+        };
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (button.disabled) {
+                return;
+            }
+
+            const previous = input.value;
+            const next = WHATSAPP_TOGGLE_CYCLE[(WHATSAPP_TOGGLE_CYCLE.indexOf(previous) + 1) % WHATSAPP_TOGGLE_CYCLE.length];
+            paint(next);
+            button.disabled = true;
+
+            try {
+                const response = await window.fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': form.querySelector('input[name="_token"]')?.value || '',
+                    },
+                    body: new FormData(form),
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    throw new Error(data.message || 'Could not update WhatsApp status. Please try again.');
+                }
+
+                paint(data.whatsapp_status || '');
+                showToast(data.message || 'WhatsApp status updated.', 'success');
+            } catch (error) {
+                paint(previous);
+                showToast(error instanceof Error ? error.message : 'Could not update WhatsApp status. Please try again.', 'error');
+            } finally {
+                button.disabled = false;
+            }
+        });
+    });
+
     // Confirm destructive forms
     document.querySelectorAll('form[data-confirm]').forEach((form) => {
         form.addEventListener('submit', (event) => {

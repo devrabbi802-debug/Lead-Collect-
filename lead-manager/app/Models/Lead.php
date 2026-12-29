@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
+use App\Enums\WhatsAppStatus;
 use App\Support\LeadNormalizer;
 use Database\Factories\LeadFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -40,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'collected_at',
     'status',
     'contact_method',
+    'whatsapp_status',
     'is_starred',
     'follow_up_at',
     'last_contacted_at',
@@ -54,6 +56,7 @@ class Lead extends Model
      */
     protected $attributes = [
         'status' => 'new',
+        'whatsapp_status' => 'no',
         'is_starred' => false,
     ];
 
@@ -160,6 +163,7 @@ class Lead extends Model
             'collected_at' => 'datetime',
             'status' => LeadStatus::class,
             'contact_method' => ContactMethod::class,
+            'whatsapp_status' => WhatsAppStatus::class,
             'is_starred' => 'boolean',
             'follow_up_at' => 'date',
             'last_contacted_at' => 'datetime',
@@ -352,6 +356,15 @@ class Lead extends Model
     }
 
     /**
+     * Save whether this lead's phone number is reachable on WhatsApp.
+     */
+    public function changeWhatsAppStatus(?WhatsAppStatus $status): void
+    {
+        $this->whatsapp_status = $status ?? WhatsAppStatus::No;
+        $this->save();
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      */
     #[Scope]
@@ -360,6 +373,7 @@ class Lead extends Model
         $query->search($filters['q'] ?? null)
             ->withStatus($filters['status'] ?? null)
             ->filterContactMethod($filters['contact_method'] ?? null)
+            ->filterWhatsAppStatus($filters['whatsapp_status'] ?? null)
             ->filterEmail($filters['email'] ?? null)
             ->filterWebsite($filters['website'] ?? null)
             ->filterPhone($filters['phone'] ?? null)
@@ -423,6 +437,23 @@ class Lead extends Model
 
         if ($method !== null && ContactMethod::tryFrom($method) instanceof ContactMethod) {
             $query->where('contact_method', $method);
+        }
+    }
+
+    #[Scope]
+    protected function filterWhatsAppStatus(Builder $query, ?string $status): void
+    {
+        if ($status === WhatsAppStatus::No->value) {
+            $query->where(function (Builder $nested): void {
+                $nested->where('whatsapp_status', WhatsAppStatus::No->value)
+                    ->orWhereNull('whatsapp_status');
+            });
+
+            return;
+        }
+
+        if ($status !== null && WhatsAppStatus::tryFrom($status) instanceof WhatsAppStatus) {
+            $query->where('whatsapp_status', $status);
         }
     }
 

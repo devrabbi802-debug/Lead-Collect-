@@ -67,6 +67,8 @@ class SyncLeadController extends Controller
             'statusLabel' => $lead->status->label(),
             'contactMethod' => $lead->contact_method?->value,
             'contactMethodLabel' => $lead->contact_method?->label(),
+            'whatsappStatus' => $lead->whatsapp_status?->value,
+            'whatsappStatusLabel' => $lead->whatsapp_status?->label(),
             'tags' => $lead->tags->pluck('name')->values()->all(),
             'followUpAt' => $lead->follow_up_at?->toDateString(),
             'lastContactedAt' => $lead->last_contacted_at?->toIso8601String(),

@@ -2800,3 +2800,68 @@ html[data-theme="dark"] .leads-table tbody tr.is-last-copied:hover {
 html[data-theme="dark"] .leads-table tbody tr.is-last-copied td:first-child {
     box-shadow: inset 3px 0 0 var(--accent);
 }
+
+/* ---------- Manual WhatsApp availability status ---------- */
+
+.phone-line {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 7px;
+}
+
+.whatsapp-status-form {
+    display: inline-flex;
+    margin: 0;
+}
+
+.whatsapp-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.whatsapp-toggle:hover { border-color: var(--border-strong); color: var(--ink); }
+.whatsapp-toggle:disabled { opacity: 0.6; cursor: wait; }
+
+.whatsapp-toggle.wa-yes { color: #067647; background-color: #ecfdf3; border-color: #abefc6; }
+.whatsapp-toggle.wa-no { color: var(--red); background-color: var(--red-bg); border-color: var(--red-border); }
+
+.wa-badge-yes { color: #067647; background: #ecfdf3; border-color: #abefc6; }
+.wa-badge-no { color: var(--red); background: var(--red-bg); border-color: var(--red-border); }
+
+html[data-theme="dark"] .whatsapp-toggle {
+    background-color: var(--surface);
+    border-color: var(--border);
+    color: var(--muted);
+}
+
+html[data-theme="dark"] .whatsapp-toggle:hover {
+    border-color: var(--border-strong);
+    color: var(--ink);
+}
+
+html[data-theme="dark"] .whatsapp-toggle.wa-yes,
+html[data-theme="dark"] .wa-badge-yes {
+    color: #8fe6bd;
+    background-color: #0f2a20;
+    border-color: #1f4a39;
+}
+
+html[data-theme="dark"] .whatsapp-toggle.wa-no,
+html[data-theme="dark"] .wa-badge-no {
+    color: var(--red);
+    background-color: var(--red-bg);
+    border-color: var(--red-border);
+}

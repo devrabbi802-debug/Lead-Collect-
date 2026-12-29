@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
+use App\Enums\WhatsAppStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -61,6 +62,7 @@ class LeadRequest extends FormRequest
             'collected_at' => ['nullable', 'date'],
             'status' => ['required', Rule::enum(LeadStatus::class)],
             'contact_method' => ['nullable', Rule::enum(ContactMethod::class)],
+            'whatsapp_status' => ['nullable', Rule::enum(WhatsAppStatus::class)],
             'is_starred' => ['nullable', 'boolean'],
             'follow_up_at' => ['nullable', 'date'],
         ];
@@ -82,6 +84,7 @@ class LeadRequest extends FormRequest
             'socials.tiktok' => 'TikTok URL',
             'place_id' => 'Place ID',
             'contact_method' => 'contacted via',
+            'whatsapp_status' => 'WhatsApp status',
             'follow_up_at' => 'follow-up date',
             'collected_at' => 'collected date',
         ];

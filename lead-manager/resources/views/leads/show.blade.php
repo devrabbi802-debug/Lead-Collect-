@@ -52,6 +52,9 @@
                     @if ($lead->contact_method)
                         <span class="badge contact-badge contact-badge-{{ $lead->contact_method->tone() }}">Contacted via {{ $lead->contact_method->label() }}</span>
                     @endif
+                    @if ($lead->whatsapp_status)
+                        <span class="badge wa-badge wa-badge-{{ $lead->whatsapp_status->tone() }}">{{ $lead->whatsapp_status->label() }}</span>
+                    @endif
                     @if ($lead->is_starred)
                         <span class="badge badge-amber"><x-icon name="star" /> Starred</span>
                     @endif
@@ -333,6 +336,21 @@
                         @else
                             <p class="field-hint">Track which channel you used to reach this lead.</p>
                         @endif
+                    </form>
+
+                    <form method="POST" action="{{ route('leads.whatsapp-status', $lead) }}" class="side-form">
+                        @csrf
+                        @method('PATCH')
+                        <label for="side-whatsapp-status">WhatsApp</label>
+                        <div class="inline-control">
+                            <select id="side-whatsapp-status" name="whatsapp_status" class="select">
+                                @foreach ($whatsappStatuses as $whatsappStatus)
+                                    <option value="{{ $whatsappStatus->value }}" @selected(($lead->whatsapp_status ?? \App\Enums\WhatsAppStatus::No) === $whatsappStatus)>{{ $whatsappStatus->label() }}</option>
+                                @endforeach
+                            </select>
+                            <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                        </div>
+                        <p class="field-hint">Mark whether this phone number has WhatsApp.</p>
                     </form>
 
                     <form method="POST" action="{{ route('leads.follow-up', $lead) }}" class="side-form">

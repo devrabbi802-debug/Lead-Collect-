@@ -21,7 +21,7 @@
 
 @section('content')
     <nav class="filter-tabs" aria-label="Quick filters">
-        <a href="{{ route('leads.index') }}" class="filter-tab {{ ! isset($filters['email']) && ! isset($filters['website']) && ! isset($filters['phone']) && ! isset($filters['starred']) && ! isset($filters['follow_up']) && ! isset($filters['contact_method']) ? 'is-active' : '' }}">
+        <a href="{{ route('leads.index') }}" class="filter-tab {{ ! isset($filters['email']) && ! isset($filters['website']) && ! isset($filters['phone']) && ! isset($filters['starred']) && ! isset($filters['follow_up']) && ! isset($filters['contact_method']) && ! isset($filters['whatsapp_status']) ? 'is-active' : '' }}">
             All <span class="tab-count">{{ $tabs['all'] }}</span>
         </a>
         <a href="{{ route('leads.index', ['email' => 'yes']) }}" class="filter-tab {{ ($filters['email'] ?? '') === 'yes' ? 'is-active' : '' }}">
@@ -81,6 +81,16 @@
                         <option value="{{ $method->value }}" @selected(($filters['contact_method'] ?? '') === $method->value)>{{ $method->label() }}</option>
                     @endforeach
                     <option value="none" @selected(($filters['contact_method'] ?? '') === 'none')>Not contacted yet</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="filter-whatsapp-status">WhatsApp</label>
+                <select id="filter-whatsapp-status" name="whatsapp_status" class="select">
+                    <option value="">Any WhatsApp</option>
+                    @foreach ($whatsappStatuses as $whatsappStatus)
+                        <option value="{{ $whatsappStatus->value }}" @selected(($filters['whatsapp_status'] ?? '') === $whatsappStatus->value)>{{ $whatsappStatus->label() }}</option>
+                    @endforeach
                 </select>
             </div>
 
@@ -202,6 +212,11 @@
                     @endforeach
                     <option value="contact:clear">Clear contact method</option>
                 </optgroup>
+                <optgroup label="WhatsApp">
+                    @foreach ($whatsappStatuses as $whatsappStatus)
+                        <option value="whatsapp:{{ $whatsappStatus->value }}">Set WhatsApp: {{ $whatsappStatus->label() }}</option>
+                    @endforeach
+                </optgroup>
                 <optgroup label="Organise">
                     <option value="star">Star</option>
                     <option value="unstar">Remove star</option>
@@ -301,11 +316,20 @@
                                     <div class="contact-cell">
                                         @if ($lead->hasPhone())
                                             @php $whatsappUrl = $lead->whatsappUrl(); @endphp
-                                            @if ($whatsappUrl !== '')
-                                                <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer" class="whatsapp-link" title="Open WhatsApp chat with {{ $lead->name }}" data-copy-text="{{ $lead->phone }}"><x-icon name="whatsapp" /> {{ $lead->phone }}</a>
-                                            @else
-                                                <a href="tel:{{ preg_replace('/[^0-9+]/', '', $lead->phone) }}" data-copy-text="{{ $lead->phone }}"><x-icon name="phone" /> {{ $lead->phone }}</a>
-                                            @endif
+                                            <div class="phone-line">
+                                                @if ($whatsappUrl !== '')
+                                                    <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener noreferrer" class="whatsapp-link" title="Open WhatsApp chat with {{ $lead->name }}" data-copy-text="{{ $lead->phone }}"><x-icon name="whatsapp" /> {{ $lead->phone }}</a>
+                                                    @php $waStatus = $lead->whatsapp_status ?? \App\Enums\WhatsAppStatus::No; @endphp
+                                                    <form method="POST" action="{{ route('leads.whatsapp-status', $lead) }}" class="whatsapp-status-form">
+                                                        @csrf
+                                                        @method('PATCH')
+                                                        <input type="hidden" name="whatsapp_status" value="{{ $waStatus->value }}">
+                                                        <button type="submit" class="whatsapp-toggle wa-{{ $waStatus->tone() }}" title="{{ $waStatus->label() }} — click to change" aria-label="WhatsApp status for {{ $lead->name }}: {{ $waStatus->shortLabel() }}">{{ $waStatus->shortLabel() }}</button>
+                                                    </form>
+                                                @else
+                                                    <a href="tel:{{ preg_replace('/[^0-9+]/', '', $lead->phone) }}" data-copy-text="{{ $lead->phone }}"><x-icon name="phone" /> {{ $lead->phone }}</a>
+                                                @endif
+                                            </div>
                                         @endif
                                         @if ($lead->primaryEmail())
                                             <a href="mailto:{{ $lead->primaryEmail() }}" data-copy-text="{{ $lead->primaryEmail() }}"><x-icon name="mail" /> {{ $lead->primaryEmail() }}</a>

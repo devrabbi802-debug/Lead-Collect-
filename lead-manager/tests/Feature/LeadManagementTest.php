@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
+use App\Enums\WhatsAppStatus;
 use App\Models\Lead;
 use App\Models\LeadNote;
 use App\Models\Tag;
@@ -216,6 +217,7 @@ class LeadManagementTest extends TestCase
             'collected_at' => '2026-12-20T10:15',
             'status' => 'new',
             'contact_method' => 'instagram',
+            'whatsapp_status' => 'yes',
             'is_starred' => '1',
         ]);
 
@@ -234,6 +236,7 @@ class LeadManagementTest extends TestCase
         $this->assertTrue($lead->is_starred);
         $this->assertSame(LeadStatus::New, $lead->status);
         $this->assertSame(ContactMethod::Instagram, $lead->contact_method);
+        $this->assertSame(WhatsAppStatus::Yes, $lead->whatsapp_status);
         $this->assertNotNull($lead->last_contacted_at);
         $this->assertSame('pid:chijnewplace', $lead->dedupe_key);
     }
@@ -271,8 +274,9 @@ class LeadManagementTest extends TestCase
                 'socials' => ['facebook' => 'not-a-url'],
                 'status' => 'bogus',
                 'contact_method' => 'pigeon',
+                'whatsapp_status' => 'maybe',
             ])
-            ->assertSessionHasErrors(['name', 'rating', 'reviews', 'latitude', 'website', 'socials.facebook', 'status', 'contact_method']);
+            ->assertSessionHasErrors(['name', 'rating', 'reviews', 'latitude', 'website', 'socials.facebook', 'status', 'contact_method', 'whatsapp_status']);
 
         $this->assertSame(0, Lead::query()->count());
     }
@@ -297,6 +301,7 @@ class LeadManagementTest extends TestCase
             'address' => 'Updated address',
             'status' => 'contacted',
             'contact_method' => 'whatsapp',
+            'whatsapp_status' => 'no',
             'follow_up_at' => '2027-01-15',
         ]);
 
@@ -309,6 +314,7 @@ class LeadManagementTest extends TestCase
         $this->assertSame('https://updated.example.com/', $lead->website);
         $this->assertSame(LeadStatus::Contacted, $lead->status);
         $this->assertSame(ContactMethod::WhatsApp, $lead->contact_method);
+        $this->assertSame(WhatsAppStatus::No, $lead->whatsapp_status);
         $this->assertNotNull($lead->last_contacted_at);
         $this->assertSame('2027-01-15', $lead->follow_up_at?->format('Y-m-d'));
     }
@@ -400,6 +406,102 @@ class LeadManagementTest extends TestCase
             ]);
 
         $this->assertNull($lead->fresh()->contact_method);
+
+        $this->actingAs($user)
+            ->patchJson(route('leads.whatsapp-status', $lead), ['whatsapp_status' => 'yes'])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'whatsapp_status' => 'yes',
+                'whatsapp_status_label' => 'Has WhatsApp',
+                'whatsapp_status_tone' => 'yes',
+                'message' => 'WhatsApp status: Has WhatsApp.',
+            ]);
+
+        $this->assertSame(WhatsAppStatus::Yes, $lead->fresh()->whatsapp_status);
+
+        $this->actingAs($user)
+            ->patchJson(route('leads.whatsapp-status', $lead), ['whatsapp_status' => ''])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'whatsapp_status' => 'no',
+                'whatsapp_status_label' => 'No WhatsApp',
+                'whatsapp_status_tone' => 'no',
+                'message' => 'WhatsApp status: No WhatsApp.',
+            ]);
+
+        $this->assertSame(WhatsAppStatus::No, $lead->fresh()->whatsapp_status);
+    }
+
+    public function test_whatsapp_status_can_be_updated_filtered_and_bulk_updated(): void
+    {
+        $user = User::factory()->create();
+        $unknownLead = Lead::factory()->create([
+            'name' => 'Unknown WhatsApp Lead',
+            'phone' => '+880 1711-000001',
+            'whatsapp_status' => null,
+        ]);
+        $yesLead = Lead::factory()->create([
+            'name' => 'Has WhatsApp Lead',
+            'phone' => '+880 1711-000002',
+            'whatsapp_status' => WhatsAppStatus::Yes,
+        ]);
+        $noneLead = Lead::factory()->create([
+            'name' => 'Unchecked WhatsApp Lead',
+            'phone' => '+880 1711-000003',
+            'whatsapp_status' => null,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('leads.index'))
+            ->assertOk()
+            ->assertSee('No WhatsApp')
+            ->assertSee('WhatsApp ✓')
+            ->assertSee('whatsapp-toggle', false)
+            ->assertDontSee('WhatsApp?');
+
+        $this->actingAs($user)
+            ->from(route('leads.index'))
+            ->patch(route('leads.whatsapp-status', $unknownLead), ['whatsapp_status' => 'no'])
+            ->assertRedirect(route('leads.index'));
+        $this->assertSame(WhatsAppStatus::No, $unknownLead->fresh()->whatsapp_status);
+
+        $this->actingAs($user)
+            ->patch(route('leads.whatsapp-status', $unknownLead), ['whatsapp_status' => 'maybe'])
+            ->assertSessionHasErrors('whatsapp_status');
+        $this->assertSame(WhatsAppStatus::No, $unknownLead->fresh()->whatsapp_status);
+
+        $this->actingAs($user)
+            ->get(route('leads.index', ['whatsapp_status' => 'yes']))
+            ->assertOk()
+            ->assertSee($yesLead->name)
+            ->assertDontSee($unknownLead->name);
+
+        $this->actingAs($user)
+            ->get(route('leads.index', ['whatsapp_status' => 'no']))
+            ->assertOk()
+            ->assertSee($noneLead->name)
+            ->assertSee($unknownLead->name)
+            ->assertDontSee($yesLead->name);
+
+        $this->actingAs($user)
+            ->get(route('leads.show', $yesLead))
+            ->assertOk()
+            ->assertSee('Has WhatsApp')
+            ->assertSee('id="side-whatsapp-status"', false);
+
+        $this->actingAs($user)
+            ->post(route('leads.bulk'), ['ids' => [$unknownLead->id, $yesLead->id], 'action' => 'whatsapp:no'])
+            ->assertRedirect();
+        $this->assertSame(WhatsAppStatus::No, $unknownLead->fresh()->whatsapp_status);
+        $this->assertSame(WhatsAppStatus::No, $yesLead->fresh()->whatsapp_status);
+
+        $this->actingAs($user)
+            ->post(route('leads.bulk'), ['ids' => [$unknownLead->id], 'action' => 'whatsapp:yes'])
+            ->assertRedirect();
+        $this->assertSame(WhatsAppStatus::Yes, $unknownLead->fresh()->whatsapp_status);
+        $this->assertSame(WhatsAppStatus::No, $yesLead->fresh()->whatsapp_status);
     }
 
     public function test_contact_method_can_be_updated_filtered_and_bulk_updated(): void
