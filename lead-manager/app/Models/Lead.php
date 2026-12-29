@@ -42,6 +42,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'status',
     'contact_method',
     'whatsapp_status',
+    'whatsapp_checked_at',
     'is_starred',
     'follow_up_at',
     'last_contacted_at',
@@ -164,6 +165,7 @@ class Lead extends Model
             'status' => LeadStatus::class,
             'contact_method' => ContactMethod::class,
             'whatsapp_status' => WhatsAppStatus::class,
+            'whatsapp_checked_at' => 'datetime',
             'is_starred' => 'boolean',
             'follow_up_at' => 'date',
             'last_contacted_at' => 'datetime',
@@ -361,6 +363,17 @@ class Lead extends Model
     public function changeWhatsAppStatus(?WhatsAppStatus $status): void
     {
         $this->whatsapp_status = $status ?? WhatsAppStatus::No;
+        $this->whatsapp_checked_at = now();
+        $this->save();
+    }
+
+    /**
+     * Save the result of an automatic WhatsApp availability check.
+     */
+    public function applyWhatsAppCheck(WhatsAppStatus $status): void
+    {
+        $this->whatsapp_status = $status;
+        $this->whatsapp_checked_at = now();
         $this->save();
     }
 

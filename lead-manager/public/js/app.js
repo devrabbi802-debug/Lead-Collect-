@@ -122,51 +122,71 @@
         });
     });
 
-    // Ctrl/Cmd + click copies any text in marked scopes (leads table)
-    const copyScopes = Array.from(document.querySelectorAll('[data-ctrl-copy]'));
-    if (copyScopes.length > 0) {
-        const LAST_COPIED_ROW_KEY = 'maplead-last-copied-lead';
+    // Leads table: clicking a row (or copying from it) highlights that row and remembers it.
+    const leadsRows = Array.from(document.querySelectorAll('.leads-table tbody tr'));
+    const ACTIVE_ROW_KEY = 'maplead-active-lead';
+    const LEGACY_COPIED_ROW_KEY = 'maplead-last-copied-lead';
 
-        const markLastCopiedRow = (row, persist = true) => {
-            document.querySelectorAll('.leads-table tbody tr.is-last-copied').forEach((current) => {
-                current.classList.remove('is-last-copied');
-            });
-            if (!row) {
-                return;
-            }
+    const markActiveRow = (row, persist = true) => {
+        leadsRows.forEach((current) => current.classList.remove('is-active-row'));
+        if (!row) {
+            return;
+        }
 
-            row.classList.add('is-last-copied');
+        row.classList.add('is-active-row');
 
-            if (persist) {
-                const leadId = row.querySelector('[data-row-checkbox]')?.value || '';
-                try {
-                    if (leadId !== '') {
-                        window.localStorage.setItem(LAST_COPIED_ROW_KEY, leadId);
-                    } else {
-                        window.localStorage.removeItem(LAST_COPIED_ROW_KEY);
-                    }
-                } catch (error) {
-                    /* storage blocked — highlight still works for this page */
+        if (persist) {
+            const leadId = row.querySelector('[data-row-checkbox]')?.value || '';
+            try {
+                if (leadId !== '') {
+                    window.localStorage.setItem(ACTIVE_ROW_KEY, leadId);
+                } else {
+                    window.localStorage.removeItem(ACTIVE_ROW_KEY);
                 }
+            } catch (error) {
+                /* storage blocked — highlight still works for this page */
             }
-        };
+        }
+    };
 
+    if (leadsRows.length > 0) {
         try {
-            const savedLeadId = window.localStorage.getItem(LAST_COPIED_ROW_KEY);
+            const savedLeadId = window.localStorage.getItem(ACTIVE_ROW_KEY)
+                || window.localStorage.getItem(LEGACY_COPIED_ROW_KEY);
             if (savedLeadId) {
-                const savedRow = Array.from(document.querySelectorAll('.leads-table tbody tr')).find((row) => {
+                const savedRow = leadsRows.find((row) => {
                     const checkbox = row.querySelector('[data-row-checkbox]');
 
                     return checkbox instanceof HTMLInputElement && checkbox.value === savedLeadId;
                 });
                 if (savedRow) {
-                    savedRow.classList.add('is-last-copied');
+                    savedRow.classList.add('is-active-row');
                 }
             }
         } catch (error) {
-            /* storage blocked — skip restoring the last copied row */
+            /* storage blocked — skip restoring the active row */
         }
 
+        leadsRows.forEach((row) => {
+            row.addEventListener('click', (event) => {
+                if (event.ctrlKey || event.metaKey || event.button !== 0) {
+                    return;
+                }
+                if (!(event.target instanceof Element)) {
+                    return;
+                }
+                if (event.target.closest('input, select, textarea, button, option, label')) {
+                    return;
+                }
+
+                markActiveRow(row);
+            });
+        });
+    }
+
+    // Ctrl/Cmd + click copies any text in marked scopes (leads table)
+    const copyScopes = Array.from(document.querySelectorAll('[data-ctrl-copy]'));
+    if (copyScopes.length > 0) {
         const setCopyMode = (active) => {
             document.body.classList.toggle('is-copy-mode', active);
             copyScopes.forEach((scope) => scope.classList.toggle('is-copy-mode', active));
@@ -251,7 +271,7 @@
                 flashCopied(target.element);
                 const copiedRow = target.element.closest('.leads-table tbody tr');
                 if (copiedRow) {
-                    markLastCopiedRow(copiedRow);
+                    markActiveRow(copiedRow);
                 }
             } else {
                 showToast('Could not copy to clipboard. Please copy manually.', 'error');
@@ -370,6 +390,139 @@
             }
         });
     });
+
+    // Auto-check WhatsApp numbers in batches (WAValidator API through the Laravel backend)
+    const autoCheckWhatsAppBtn = document.getElementById('autoCheckWhatsAppBtn');
+    if (autoCheckWhatsAppBtn) {
+        const autoCheckLabel = document.getElementById('autoCheckWhatsAppLabel');
+        const defaultLabel = autoCheckLabel ? autoCheckLabel.textContent : 'Check WhatsApp';
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
+            || document.querySelector('#bulk-form input[name="_token"]')?.value
+            || '';
+        const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+        const setAutoCheckLabel = (text) => {
+            if (autoCheckLabel) {
+                autoCheckLabel.textContent = text;
+            }
+        };
+
+        const postAutoCheck = async (payload) => {
+            for (let attempt = 0; attempt < 4; attempt += 1) {
+                const response = await window.fetch(autoCheckWhatsAppBtn.dataset.url, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': csrfToken,
+                    },
+                    body: JSON.stringify(payload),
+                });
+                const data = await response.json().catch(() => ({}));
+
+                if (response.status === 429 && data.retry_after) {
+                    const waitSeconds = Number(data.retry_after) || 30;
+                    if (waitSeconds > 180) {
+                        throw new Error(data.message || `Rate limit reached. Try again in ${waitSeconds} seconds.`);
+                    }
+                    setAutoCheckLabel(`Waiting ${waitSeconds}s (rate limit)…`);
+                    await sleep(waitSeconds * 1000);
+                    setAutoCheckLabel(defaultLabel);
+                    continue;
+                }
+
+                if (!response.ok || data.ok === false) {
+                    throw new Error(data.message || 'WhatsApp check failed. Please try again.');
+                }
+
+                return data;
+            }
+
+            throw new Error('WhatsApp checker rate limit reached. Please try again shortly.');
+        };
+
+        autoCheckWhatsAppBtn.addEventListener('click', async () => {
+            if (autoCheckWhatsAppBtn.disabled) {
+                return;
+            }
+
+            const selectedIds = Array.from(document.querySelectorAll('[data-row-checkbox]:checked'))
+                .map((checkbox) => Number(checkbox.value))
+                .filter((value) => Number.isInteger(value) && value > 0);
+            const pendingCount = Number(autoCheckWhatsAppBtn.dataset.pending || 0);
+
+            if (selectedIds.length === 0 && pendingCount === 0) {
+                showToast('No unchecked phone numbers left. Select rows to re-check them.', 'info');
+                return;
+            }
+
+            const targetCount = selectedIds.length > 0 ? selectedIds.length : pendingCount;
+            const scopeText = selectedIds.length > 0
+                ? `${selectedIds.length} selected lead${selectedIds.length === 1 ? '' : 's'}`
+                : `${pendingCount} unchecked lead${pendingCount === 1 ? '' : 's'}`;
+            if (!window.confirm(`Check WhatsApp for ${scopeText}? Each checked number uses 1 WAValidator credit.`)) {
+                return;
+            }
+
+            autoCheckWhatsAppBtn.disabled = true;
+            let checked = 0;
+            let hasWhatsApp = 0;
+            let noWhatsApp = 0;
+            let skipped = 0;
+
+            const addTotals = (data) => {
+                checked += Number(data.checked || 0);
+                hasWhatsApp += Number(data.has_whatsapp || 0);
+                noWhatsApp += Number(data.no_whatsapp || 0);
+                skipped += Number(data.skipped || 0);
+            };
+
+            try {
+                if (selectedIds.length > 0) {
+                    for (let index = 0; index < selectedIds.length; index += 100) {
+                        const chunk = selectedIds.slice(index, index + 100);
+                        setAutoCheckLabel(`Checking ${Math.min(index + chunk.length, selectedIds.length)}/${selectedIds.length}…`);
+                        const data = await postAutoCheck({ ids: chunk });
+                        addTotals(data);
+                    }
+                } else {
+                    let remaining = pendingCount;
+                    let guard = 0;
+                    while (remaining > 0 && guard < 25) {
+                        guard += 1;
+                        setAutoCheckLabel(`Checking ${checked}/${pendingCount}…`);
+                        const data = await postAutoCheck({});
+                        addTotals(data);
+                        remaining = Number(data.remaining || 0);
+                        if (Number(data.checked || 0) === 0 && remaining > 0) {
+                            throw new Error(data.message || 'No numbers could be checked right now. Please try again later.');
+                        }
+                    }
+                    if (remaining > 0) {
+                        throw new Error('Stopped early — too many batches were needed. Try again to continue checking the remaining leads.');
+                    }
+                }
+
+                if (checked === 0) {
+                    showToast('No numbers were checked — the service returned errors. Try again later.', 'warn');
+                    return;
+                }
+
+                const summary = `WhatsApp check complete: ${hasWhatsApp} has WhatsApp, ${noWhatsApp} no WhatsApp${skipped > 0 ? `, ${skipped} skipped` : ''}.`;
+                showToast(summary, 'success');
+                window.setTimeout(() => window.location.reload(), 900);
+            } catch (error) {
+                const message = error instanceof Error ? error.message : 'WhatsApp check failed. Please try again.';
+                showToast(message, 'error');
+                window.alert(message);
+            } finally {
+                autoCheckWhatsAppBtn.disabled = false;
+                setAutoCheckLabel(defaultLabel);
+            }
+        });
+    }
 
     // Confirm destructive forms
     document.querySelectorAll('form[data-confirm]').forEach((form) => {

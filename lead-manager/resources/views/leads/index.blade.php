@@ -14,6 +14,9 @@
     <a href="{{ route('leads.export', $exportQuery('csv')) }}" class="btn btn-secondary">
         <x-icon name="download" /> <span class="hide-sm">CSV</span>
     </a>
+    <button type="button" class="btn btn-secondary" id="autoCheckWhatsAppBtn" data-url="{{ route('leads.whatsapp-check') }}" data-pending="{{ $pendingWhatsAppCount }}" title="Automatically check WhatsApp availability (uses WAValidator credits)">
+        <x-icon name="whatsapp" /> <span class="hide-sm" id="autoCheckWhatsAppLabel">Check WhatsApp</span>
+    </button>
     <a href="{{ route('leads.create') }}" class="btn btn-primary">
         <x-icon name="plus" /> Add lead
     </a>

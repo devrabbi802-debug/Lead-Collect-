@@ -2437,16 +2437,18 @@ textarea {
     transition: background 0.25s ease;
 }
 
-/* The row containing the most recently Ctrl+clicked value stays highlighted. */
-.leads-table tbody tr.is-last-copied {
+/* The row containing the most recently clicked or Ctrl+clicked value stays highlighted. */
+.leads-table tbody tr { cursor: pointer; }
+
+.leads-table tbody tr.is-active-row {
     background: #eef8f2;
 }
 
-.leads-table tbody tr.is-last-copied:hover {
+.leads-table tbody tr.is-active-row:hover {
     background: #e6f4ec;
 }
 
-.leads-table tbody tr.is-last-copied td:first-child {
+.leads-table tbody tr.is-active-row td:first-child {
     box-shadow: inset 3px 0 0 var(--green-600);
 }
 
@@ -2789,15 +2791,15 @@ html[data-theme="dark"] .contact-badge-other {
     border-color: var(--slate-border);
 }
 
-html[data-theme="dark"] .leads-table tbody tr.is-last-copied {
+html[data-theme="dark"] .leads-table tbody tr.is-active-row {
     background: rgba(72, 201, 155, 0.12);
 }
 
-html[data-theme="dark"] .leads-table tbody tr.is-last-copied:hover {
+html[data-theme="dark"] .leads-table tbody tr.is-active-row:hover {
     background: rgba(72, 201, 155, 0.17);
 }
 
-html[data-theme="dark"] .leads-table tbody tr.is-last-copied td:first-child {
+html[data-theme="dark"] .leads-table tbody tr.is-active-row td:first-child {
     box-shadow: inset 3px 0 0 var(--accent);
 }
 
