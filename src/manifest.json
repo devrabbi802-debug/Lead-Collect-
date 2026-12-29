@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "MapLead — Google Maps Lead Extractor",
   "short_name": "MapLead",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Collect real local business leads from Google Maps by category and location, enrich them with email, logo and description, and export to Excel.",
   "minimum_chrome_version": "114",
   "permissions": [

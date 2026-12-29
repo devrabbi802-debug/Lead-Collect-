@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="dark light">
   <title>MapLead — Google Maps Lead Extractor</title>
   <link rel="icon" type="image/png" href="icons/icon32.png">
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -40,6 +41,10 @@
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></symbol>
     <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 5.2a3.2 3.2 0 0 1 0 6.1M17 14.5a5.5 5.5 0 0 1 4 5.5"/></symbol>
     <symbol id="i-loader" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L11 4.93M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07L13 19.07"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
   </svg>
 
   <div class="page-bg" aria-hidden="true">
@@ -59,6 +64,10 @@
       </div>
       <div class="topbar-actions">
         <span class="save-state" id="saveState"><i></i><span id="saveStateText">Saved locally</span></span>
+        <button class="icon-btn theme-toggle" id="themeToggle" type="button" aria-label="Switch to light mode" title="Switch to light mode" aria-pressed="true">
+          <svg class="icon theme-icon--dark" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="icon theme-icon--light" aria-hidden="true"><use href="#i-moon"/></svg>
+        </button>
         <button class="btn ghost small" id="helpBtn" type="button">
           <svg class="icon"><use href="#i-help"/></svg> How it works
         </button>
@@ -230,6 +239,39 @@
       </form>
     </section>
 
+    <section class="sync-card" id="syncCard" aria-labelledby="syncTitle">
+      <div class="sync-head">
+        <div>
+          <div class="section-kicker">Laravel Lead Manager</div>
+          <h2 id="syncTitle">Show all leads together</h2>
+          <p class="sync-sub">Leads imported or managed in your Lead Manager app are loaded into this Results list and merged with the leads collected in this browser.</p>
+        </div>
+        <span class="sync-state" id="syncState"><i></i><span id="syncStateText">Not connected</span></span>
+      </div>
+      <div class="sync-grid">
+        <div class="field">
+          <label for="serverUrl">Lead Manager URL</label>
+          <div class="input-wrap">
+            <svg class="icon input-icon"><use href="#i-link"/></svg>
+            <input id="serverUrl" type="url" autocomplete="off" spellcheck="false" placeholder="http://localhost:8000">
+          </div>
+        </div>
+        <div class="field">
+          <label for="serverToken">Sync token</label>
+          <div class="input-wrap">
+            <svg class="icon input-icon"><use href="#i-key"/></svg>
+            <input id="serverToken" type="password" autocomplete="off" spellcheck="false" placeholder="Token from Extension Sync page">
+            <button type="button" class="input-clear" id="toggleServerToken" aria-label="Show sync token" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+          </div>
+        </div>
+        <div class="sync-actions">
+          <button type="button" class="btn primary small" id="syncNowBtn"><svg class="icon"><use href="#i-sync"/></svg> <span id="syncBtnText">Sync leads</span></button>
+        </div>
+      </div>
+      <div class="field-error sync-error" id="syncError" role="alert" hidden></div>
+      <div class="field-hint sync-hint">In your Lead Manager app open <b>Extension Sync</b> and copy the URL and token. Sync is read-only: nothing is sent from here, and removing a synced lead in the browser only hides it locally until the next sync.</div>
+    </section>
+
     <section class="progress-card" id="progressCard" aria-live="polite" hidden>
       <div class="progress-top">
         <div class="progress-status-icon" id="progressIcon" aria-hidden="true"></div>
@@ -341,10 +383,21 @@
 
       <div class="table-footer" id="tableFooter" hidden>
         <div class="selection-info" id="selectionInfo">0 selected</div>
-        <div class="pagination">
-          <button type="button" class="icon-btn bordered" id="prevPageBtn" aria-label="Previous page"><svg class="icon"><use href="#i-chevron-left"/></svg></button>
-          <span id="pageInfo">Page 1 of 1</span>
-          <button type="button" class="icon-btn bordered" id="nextPageBtn" aria-label="Next page"><svg class="icon"><use href="#i-chevron-right"/></svg></button>
+        <div class="table-footer-controls">
+          <label class="page-size" for="pageSize">
+            <span>Rows per page</span>
+            <select id="pageSize" aria-label="Rows per page">
+              <option value="25">25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+              <option value="all">All</option>
+            </select>
+          </label>
+          <div class="pagination">
+            <button type="button" class="icon-btn bordered" id="prevPageBtn" aria-label="Previous page"><svg class="icon"><use href="#i-chevron-left"/></svg></button>
+            <span id="pageInfo">Page 1 of 1</span>
+            <button type="button" class="icon-btn bordered" id="nextPageBtn" aria-label="Next page"><svg class="icon"><use href="#i-chevron-right"/></svg></button>
+          </div>
         </div>
       </div>
     </section>

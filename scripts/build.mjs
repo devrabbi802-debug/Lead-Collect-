@@ -24,7 +24,7 @@ await build({
   logLevel: 'info',
 });
 
-const files = ['manifest.json', 'app.html', 'app.css', 'background.js', 'content-maps.js'];
+const files = ['manifest.json', 'app.html', 'app.css', 'theme.js', 'background.js', 'content-maps.js'];
 for (const file of files) {
   await cp(path.join(src, file), path.join(out, file));
 }

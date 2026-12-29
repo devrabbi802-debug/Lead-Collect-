@@ -18,8 +18,10 @@
 - **Website enrichment:** ওয়েবসাইটের পাবলিক হোমপেজ + Contact/About পেজ পড়ে ইমেইল (mailto, প্লেইন টেক্সট, Cloudflare-encoded, `info [at] domain [dot] com` স্টাইল), লোগো, মেটা/JSON-LD ডেসক্রিপশন এবং Facebook, Instagram, LinkedIn, X, YouTube, TikTok লিংক বের করে।
 - **Excel export:** স্টাইল করা `Leads` শিট — ফ্রোজেন হেডার, অটো-ফিল্টার, ক্লিকেবল লিংক, কোম্পানির লোগো ইমেজ এমবেড, রেটিং/রিভিউ ফরম্যাটিং; সাথে `Summary` শিট। লোগো ডাউনলোড না হলে ক্লিকেবল "View logo" লিংক থাকে। **CSV** এক্সপোর্টও আছে (UTF-8 BOM, বাংলা/ইউনিকোড সাপোর্ট)।
 - **একাধিক সার্চ একসাথে:** নতুন সার্চ করলে আগের লিস্টের সাথে যোগ হয় এবং ডুপ্লিকেট বাদ যায় (Place ID / নাম+ফোন+ঠিকানা ধরে)। তাই একই ক্যাটাগরির বিভিন্ন এলাকা সার্চ করে বড় লিস্ট বানানো যায়।
-- **টেবিলের ভেতরে:** ফিল্টার (Has email / Has website / No website / Has phone), টেক্সট সার্চ, রো সিলেক্ট করে শুধু সিলেক্টেড লিড এক্সপোর্ট, পেজিনেশন, রো ডিলিট, ব্রোকেন লোগোর জন্য মনোগ্রাম ফলব্যাক।
+- **টেবিলের ভেতরে:** ফিল্টার (Has email / Has website / No website / Has phone), টেক্সট সার্চ, রো সিলেক্ট করে শুধু সিলেক্টেড লিড এক্সপোর্ট, পেজিনেশন, রো ডিলিট, ব্রোকেন লোগোর জন্য মনোগ্রাম ফলব্যাক। ফুটারের **Rows per page** দিয়ে 25 / 50 / 100 / **All** — সব লিড এক পেজে দেখতে `All` বেছে নিন।
+- **Laravel Lead Manager sync (ঐচ্ছিক):** আপনার Laravel Lead Manager অ্যাপে ইমপোর্ট বা ম্যানেজ করা সব লিড এক্সটেনশনের Results লিস্টে লোকাল লিডগুলোর সাথে একসাথে দেখানো যায় (v1.1.0+)। বিস্তারিত নিচে।
 - **অটো-সেভ:** লিড ও সেটিংস আপনার ব্রাউজারের `chrome.storage.local`-এ থাকে; অ্যাপ ট্যাব রিলোড/বন্ধ করলেও লিস্ট থাকে।
+- **ডার্ক মোড (v1.2.0+):** ড্যাশবোর্ড এখন ডিফল্টভাবে ডার্ক থিমে চলে; উপরের ডানদিকে সূর্য/চাঁদ আইকনে ক্লিক করে লাইট মোডে ফেরা যায়। পছন্দ ব্রাউজারে সেভ থাকে।
 
 ---
 
@@ -100,6 +102,19 @@ Places মোড ব্যবহার করতে নিজের Google Cloud
 
 ---
 
+## Laravel Lead Manager sync (ঐচ্ছিক)
+
+এই প্রজেক্টের পাশের `lead-manager/` ফোল্ডারে থাকা Laravel অ্যাপে এক্সটেনশনের Excel ইমপোর্ট করে লিড ম্যানেজ করা যায়। সেই অ্যাপের সব লিড এক্সটেনশনের **Results** লিস্টে লোকাল লিডগুলোর সাথে একসাথে দেখাতে:
+
+1. Laravel অ্যাপ চালু করুন (`cd lead-manager && php artisan serve`) এবং সেটির **Extension Sync** পেজ খুলুন।
+2. সেখান থেকে **Lead Manager URL** ও **Sync token** কপি করুন।
+3. MapLead ড্যাশবোর্ডের **Laravel Lead Manager → Show all leads together** কার্ডে দুটি মান বসিয়ে **Sync leads** চাপুন।
+4. এরপর ড্যাশবোর্ড খুললেই অটো-সিঙ্ক হবে। সার্ভারের সব লিড Results লিস্টে লোকাল লিডের সাথে ডুপ্লিকেট ছাড়া যোগ হবে (মিল Place ID বা নাম + ফোন + ঠিকানা ধরে)। **Rows per page → All** দিলে সব লিড এক পেজে দেখা যাবে এবং একসাথে Excel/CSV এক্সপোর্ট করা যাবে।
+
+সিঙ্কটি **read-only** — এক্সটেনশনে কোনো লিড মুছলে বা বদলালে Laravel অ্যাপের ডেটা বদলায় না (লোকালি মুছে ফেলা synced লিড পরের সিঙ্কে আবার আসবে)। Laravel অ্যাপে যোগ, ইমপোর্ট, এডিট, ট্যাগ বা স্ট্যাটাস বদল করা লিড পরের সিঙ্কেই এক্সটেনশনে চলে আসে। টোকেন Laravel-এর `.env`-এর `MAPLEAD_SYNC_TOKEN`-এ থাকে; সেটি খালি রাখলে সিঙ্ক API বন্ধ থাকে।
+
+---
+
 ## ডেটা কোথা থেকে আসে
 
 | Excel কলাম | সোর্স | নোট |
@@ -153,7 +168,7 @@ Places মোড ব্যবহার করতে নিজের Google Cloud
 ```bash
 npm install          # ডিপেন্ডেন্সি ইনস্টল (ExcelJS, esbuild, Playwright Core, linkedom)
 npm run build        # src/ → extension/ (bundled app.js সহ লোড করার মতো এক্সটেনশন)
-npm test             # ৩৬টি ইউনিট টেস্ট (HTML extract, enrichment, Places API mock, XLSX/CSV, utils)
+npm test             # ৫৩টি ইউনিট টেস্ট (HTML extract, enrichment, Places API mock, XLSX/CSV, utils, Laravel sync)
 npm run test:e2e     # লাইভ এন্ড-টু-এন্ড টেস্ট (আসল Chrome + Google Maps + ওয়েবসাইট + ডাউনলোড)
 ```
 
@@ -183,6 +198,7 @@ src/
     enrichment.js        ওয়েবসাইট ফেচ + enrichment অর্কেস্ট্রেশন (concurrency, abort)
     places-api.js        Places API (New) সার্চ + adaptive area splitting
     logo-embed.js        লোগো ডাউনলোড ও Excel-এ এমবেডের জন্য PNG রূপান্তর
+    sync.js              Laravel Lead Manager থেকে read-only লিড সিঙ্ক
     xlsx-export.js       ExcelJS দিয়ে স্টাইলড .xlsx ও CSV তৈরি
   icons/                 অ্যাপ আইকন (SVG + PNG 16/32/48/128)
 extension/               বিল্ড করা, লোড করার জন্য প্রস্তুত এক্সটেনশন

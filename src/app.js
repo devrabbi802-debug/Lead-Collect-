@@ -26,12 +26,13 @@ import { buildLeadsCsv, buildLeadsXlsx, exportFilename } from './lib/xlsx-export
 import { prepareLogoImages } from './lib/logo-embed.js';
 import { suggestCategorySpelling } from './lib/spelling.js';
 import { fetchLocationSuggestions, mergeLocationSuggestions, searchLocalLocations } from './lib/locations.js';
+import { fetchServerLeads, normalizeServerUrl, SyncError } from './lib/sync.js';
 
 const STORAGE_KEYS = {
   settings: 'maplead.settings.v1',
   leads: 'maplead.leads.v1',
 };
-const PAGE_SIZE = 25;
+const PAGE_SIZE_OPTIONS = [25, 50, 100, 'all'];
 const DEFAULT_SETTINGS = {
   source: 'maps',
   maxResults: 120,
@@ -42,6 +43,9 @@ const DEFAULT_SETTINGS = {
   autoClose: true,
   keyword: '',
   location: '',
+  serverUrl: '',
+  serverToken: '',
+  pageSize: 25,
 };
 const PHASE_STEPS = {
   maps: ['Load listings', 'Read details', 'Enrich websites'],
@@ -61,6 +65,9 @@ const state = {
   activeJob: null,
   lastResult: null,
   exporting: false,
+  syncing: false,
+  lastSyncAt: 0,
+  syncError: '',
   selfTab: null,
   lastFocusToastAt: 0,
   saveTimer: null,
@@ -90,6 +97,33 @@ function currentSource() {
   return document.querySelector('input[name="source"]:checked')?.value === 'places' ? 'places' : 'maps';
 }
 
+// ---------- Theme (dark by default, remembered locally) ----------
+
+function currentTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+}
+
+function syncThemeToggle() {
+  const isDark = currentTheme() === 'dark';
+  const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+  const btn = $('themeToggle');
+  if (!btn) return;
+  btn.setAttribute('aria-label', label);
+  btn.setAttribute('title', label);
+  btn.setAttribute('aria-pressed', String(isDark));
+}
+
+function setTheme(theme) {
+  const next = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  try {
+    window.localStorage.setItem('maplead-theme', next);
+  } catch {
+    /* storage blocked: theme still applies for this session */
+  }
+  syncThemeToggle();
+}
+
 // ---------- Storage ----------
 
 function sanitizeSettings(raw) {
@@ -105,6 +139,9 @@ function sanitizeSettings(raw) {
     autoClose: s.autoClose !== false,
     keyword: String(s.keyword || '').slice(0, 90),
     location: String(s.location || '').slice(0, 120),
+    serverUrl: normalizeServerUrl(s.serverUrl || ''),
+    serverToken: String(s.serverToken || '').slice(0, 220),
+    pageSize: PAGE_SIZE_OPTIONS.includes(s.pageSize) ? s.pageSize : 25,
   };
 }
 
@@ -121,7 +158,18 @@ function readFormSettings() {
     autoClose: $('autoClose').checked,
     keyword: $('keyword').value,
     location: $('location').value,
+    serverUrl: $('serverUrl') ? $('serverUrl').value.trim() : '',
+    serverToken: $('serverToken') ? $('serverToken').value.trim() : '',
+    pageSize: readPageSize(),
   };
+}
+
+function readPageSize() {
+  const select = $('pageSize');
+  if (!select) return 25;
+  if (select.value === 'all') return 'all';
+  const size = Number(select.value);
+  return PAGE_SIZE_OPTIONS.includes(size) ? size : 25;
 }
 
 function applySettingsToForm() {
@@ -137,10 +185,14 @@ function applySettingsToForm() {
   $('wantLogo').checked = s.wantLogo;
   $('wantDescription').checked = s.wantDescription;
   $('autoClose').checked = s.autoClose;
+  if ($('serverUrl')) $('serverUrl').value = s.serverUrl || '';
+  if ($('serverToken')) $('serverToken').value = s.serverToken || '';
+  if ($('pageSize')) $('pageSize').value = String(s.pageSize);
   updateSourceUi();
   updateClearButtons();
   updateMaxButtons();
   updateSpellSuggestion();
+  updateSyncUi();
 }
 
 async function loadStoredState() {
@@ -428,6 +480,121 @@ function setApiKeyVisibility(visible) {
   btn.innerHTML = icon(visible ? 'eye-off' : 'eye');
 }
 
+// ---------- Laravel Lead Manager sync ----------
+
+function setServerTokenVisibility(visible) {
+  const input = $('serverToken');
+  const btn = $('toggleServerToken');
+  if (!input || !btn) return;
+  input.type = visible ? 'text' : 'password';
+  btn.setAttribute('aria-pressed', String(visible));
+  btn.setAttribute('aria-label', visible ? 'Hide sync token' : 'Show sync token');
+  btn.innerHTML = icon(visible ? 'eye-off' : 'eye');
+}
+
+function setSyncStatus(kind, text) {
+  const wrap = $('syncState');
+  const label = $('syncStateText');
+  if (!wrap || !label) return;
+  wrap.classList.remove('is-ok', 'is-error', 'is-busy');
+  if (kind === 'ok') wrap.classList.add('is-ok');
+  else if (kind === 'error') wrap.classList.add('is-error');
+  else if (kind === 'busy') wrap.classList.add('is-busy');
+  label.textContent = text;
+}
+
+function showSyncError(message) {
+  const el = $('syncError');
+  if (!el) return;
+  el.hidden = !message;
+  el.textContent = message || '';
+}
+
+function updateSyncUi() {
+  const busy = state.syncing;
+  const btn = $('syncNowBtn');
+  const btnText = $('syncBtnText');
+  if (btn) btn.disabled = busy || Boolean(state.activeJob);
+  if (btnText) btnText.textContent = busy ? 'Syncing…' : 'Sync leads';
+
+  if (busy) {
+    setSyncStatus('busy', 'Syncing…');
+    return;
+  }
+  if (state.syncError) {
+    setSyncStatus('error', 'Sync failed');
+    return;
+  }
+  const configured = Boolean(state.settings.serverUrl && state.settings.serverToken);
+  if (state.lastSyncAt) {
+    const time = new Date(state.lastSyncAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    setSyncStatus('ok', `Synced at ${time}`);
+  } else if (configured) {
+    setSyncStatus('off', 'Ready to sync');
+  } else {
+    setSyncStatus('off', 'Not connected');
+  }
+}
+
+async function syncFromServer({ silent = false } = {}) {
+  if (state.syncing) return;
+  if (state.activeJob) {
+    if (!silent) showToast('Wait for the current collection job to finish before syncing.', 'warn');
+    return;
+  }
+
+  const settings = readFormSettings();
+  const serverUrl = normalizeServerUrl(settings.serverUrl);
+  const token = settings.serverToken;
+
+  if (!serverUrl || !token) {
+    state.syncError = '';
+    showSyncError('');
+    updateSyncUi();
+    if (!silent) {
+      showSyncError('Enter your Lead Manager URL and sync token first.');
+      (settings.serverUrl ? $('serverToken') : $('serverUrl')).focus();
+    }
+    return;
+  }
+
+  state.syncing = true;
+  state.syncError = '';
+  showSyncError('');
+  updateSyncUi();
+
+  try {
+    const incoming = await fetchServerLeads({ serverUrl, token });
+    const merged = mergeLeads(state.leads, incoming);
+    const changed = merged.added + merged.updated;
+    const before = state.leads.length;
+    state.leads = merged.leads;
+    state.lastSyncAt = Date.now();
+    state.syncError = '';
+    if (changed > 0 || state.leads.length !== before) {
+      await saveLeadsNow().catch(() => {});
+    }
+    renderAll();
+    if (!silent || changed > 0) {
+      const detail = changed > 0
+        ? `${fmt(merged.added)} added, ${fmt(merged.updated)} updated`
+        : 'already up to date';
+      showToast(
+        `Lead Manager sync: ${fmt(incoming.length)} lead${incoming.length === 1 ? '' : 's'} from server — ${detail}.`,
+        'success',
+      );
+    }
+  } catch (error) {
+    const message = error instanceof SyncError ? error.message : error?.message || 'Sync failed.';
+    state.syncError = message;
+    showSyncError(message);
+    if (!silent) showToast(`Sync failed: ${message}`, 'error');
+  } finally {
+    state.syncing = false;
+    updateSyncUi();
+  }
+}
+
 function validateForm() {
   clearAllErrors();
   const settings = readFormSettings();
@@ -484,6 +651,7 @@ function syncBusyState() {
   if (btn) btn.disabled = busy;
   updateStartButton();
   updateMaxButtons();
+  updateSyncUi();
 }
 
 function applyQuickPick(keyword, location, { focusStart = false } = {}) {
@@ -1524,17 +1692,25 @@ function renderResults() {
     $('emptyFilterText').textContent = `No leads ${bits.join(' and ') || 'in this view'}. Try clearing the search or switching filters.`;
   }
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const showAll = state.settings.pageSize === 'all';
+  const pageSize = showAll ? Math.max(filtered.length, 1) : Number(state.settings.pageSize) || 25;
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
   state.page = Math.min(Math.max(1, state.page), pageCount);
-  const startIndex = (state.page - 1) * PAGE_SIZE;
-  const pageLeads = filtered.slice(startIndex, startIndex + PAGE_SIZE);
+  const startIndex = (state.page - 1) * pageSize;
+  const pageLeads = showAll ? filtered : filtered.slice(startIndex, startIndex + pageSize);
 
   const tbody = $('leadsBody');
   tbody.innerHTML = pageLeads.map((lead) => renderLeadRow(lead, busy)).join('');
 
-  $('pageInfo').textContent = `Page ${state.page} of ${pageCount}`;
+  $('pageInfo').textContent = filtered.length
+    ? `Page ${state.page} of ${pageCount} · showing ${fmt(pageLeads.length)} of ${fmt(filtered.length)}`
+    : 'Page 1 of 1';
   $('prevPageBtn').disabled = state.page <= 1;
   $('nextPageBtn').disabled = state.page >= pageCount;
+  if ($('pageSize')) {
+    $('pageSize').disabled = busy;
+    $('pageSize').value = String(state.settings.pageSize);
+  }
 
   updateSelectionUi();
 }
@@ -1613,6 +1789,9 @@ async function clearAllLeads() {
   state.currentFiltered = [];
   state.filter = { text: '', quick: 'all' };
   state.page = 1;
+  state.lastSyncAt = 0;
+  state.syncError = '';
+  showSyncError('');
   $('tableSearch').value = '';
   syncBusyState();
   renderAll();
@@ -1854,6 +2033,37 @@ function bindEvents() {
     });
   });
 
+  // Laravel Lead Manager sync card
+  ['serverUrl', 'serverToken'].forEach((id) => {
+    $(id).addEventListener('input', () => {
+      if (state.syncError || state.lastSyncAt) {
+        state.syncError = '';
+        state.lastSyncAt = 0;
+        showSyncError('');
+      }
+      state.settings = { ...state.settings, ...readFormSettings() };
+      scheduleSaveSettings();
+      updateSyncUi();
+    });
+  });
+  $('serverUrl').addEventListener('blur', () => {
+    const normalized = normalizeServerUrl($('serverUrl').value);
+    if (normalized) $('serverUrl').value = normalized;
+    state.settings = { ...state.settings, ...readFormSettings() };
+    scheduleSaveSettings();
+    updateSyncUi();
+  });
+  $('toggleServerToken').addEventListener('click', () => {
+    setServerTokenVisibility($('serverToken').type === 'password');
+  });
+  $('syncNowBtn').addEventListener('click', () => syncFromServer());
+
+  // Theme toggle
+  syncThemeToggle();
+  $('themeToggle')?.addEventListener('click', () => {
+    setTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+  });
+
   // Progress / result card
   $('cancelJobBtn').addEventListener('click', cancelActiveJob);
   $('dismissProgressBtn').addEventListener('click', () => {
@@ -1898,6 +2108,12 @@ function bindEvents() {
   });
   $('nextPageBtn').addEventListener('click', () => {
     state.page += 1;
+    renderResults();
+  });
+  $('pageSize').addEventListener('change', () => {
+    state.page = 1;
+    state.settings = { ...state.settings, ...readFormSettings() };
+    scheduleSaveSettings();
     renderResults();
   });
 
@@ -1973,6 +2189,9 @@ async function init() {
   bindEvents();
   syncBusyState();
   renderAll();
+  if (state.settings.serverUrl && state.settings.serverToken) {
+    syncFromServer({ silent: true });
+  }
 }
 
 init().catch((error) => {
