@@ -2,13 +2,13 @@
 
 Import the Excel/CSV files exported by the **MapLead** Chrome extension and manage those leads in a Laravel web app: pipeline statuses, tags, notes, follow-ups, filters, bulk actions and re-export.
 
-Built with Laravel 13, Blade, plain CSS/JS (no npm build step) and PhpSpreadsheet for reading/writing `.xlsx` files. Database defaults to SQLite, so it runs with zero setup.
+Built with Laravel 13, Blade, plain CSS/JS (no npm build step) and PhpSpreadsheet for reading/writing `.xlsx` files. Uses MySQL (database `lead_manager` by default).
 
 ---
 
 ## Quick start
 
-The project is already installed locally (`vendor/`, `.env`, app key and the SQLite database).
+The project is already installed locally (`vendor/`, `.env`, app key and the MySQL `lead_manager` database with the existing leads/imports/tags/users). Make sure MySQL is running (Laragon starts it automatically).
 
 ```bash
 cd lead-manager
@@ -30,11 +30,12 @@ cd lead-manager
 composer install
 copy .env.example .env        # Windows (use cp on macOS/Linux)
 php artisan key:generate
+mysql -u root -e "CREATE DATABASE lead_manager CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
 php artisan migrate --seed
 php artisan serve
 ```
 
-**Requirements:** PHP 8.3+ with `pdo_sqlite` (or `pdo_mysql` / `pdo_pgsql`), `zip`, `gd`, `mbstring`, `fileinfo`, `xml`. Node.js is **not** required.
+**Requirements:** PHP 8.3+ with `pdo_mysql` (tests use `pdo_sqlite` in-memory), `zip`, `gd`, `mbstring`, `fileinfo`, `xml`, and a MySQL 8+ server. Node.js is **not** required.
 
 `php artisan migrate --seed` creates the admin user and three starter tags. To try the app without your own export, open **Import Excel** and download one of the sample files (`resources/samples/sample-leads.xlsx` / `.csv`). To reset a development database back to the empty seeded state:
 
@@ -133,7 +134,7 @@ All standard Laravel settings live in `.env`.
 | `MAPLEAD_WHATSAPP_COUNTRY_CODE` | Country code added to local phone numbers starting with `0` (default `880` for Bangladesh). Numbers with `+`, `00`, or an existing country code are used as-is. |
 | `MAPLEAD_WHATSAPP_MESSAGE` | Prefilled WhatsApp text for phone clicks. Placeholders: `{name}`, `{category}`, `{location}`. Set it to empty to open WhatsApp without any text. |
 | `MAPLEAD_WHATSAPP_TARGET` | Where phone clicks open: `web` (default) = official WhatsApp Web link; `app` = `whatsapp://send?phone=…` (installed desktop app — Windows uses whichever app is set as the `whatsapp` handler, so pick official WhatsApp there if WhatsApp Beta is installed); `wa_me` = `https://wa.me/…` redirect. |
-| `DB_CONNECTION` | `sqlite` by default. Switch to `mysql`/`pgsql`/`mariadb` and set the usual `DB_*` values if preferred; then run `php artisan migrate --seed`. |
+| `DB_CONNECTION` | `mysql` by default (`DB_DATABASE=lead_manager`, `DB_HOST=127.0.0.1`, `DB_USERNAME=root`, empty password). Update the `DB_*` values for your MySQL server; on a fresh database run `php artisan migrate --seed`. |
 
 - **Authentication** is a simple session login for the seeded admin; public registration is intentionally disabled. Create additional users with `php artisan tinker` or by extending the seeder.
 - Upload limit for imports is 20 MB.
