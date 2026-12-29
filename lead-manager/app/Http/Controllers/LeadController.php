@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
 use App\Http\Requests\LeadRequest;
 use App\Models\Lead;
@@ -38,6 +39,7 @@ class LeadController extends Controller
             'leads' => $leads,
             'filters' => $filters,
             'statuses' => LeadStatus::cases(),
+            'contactMethods' => ContactMethod::cases(),
             'tags' => Tag::query()->orderBy('name')->get(),
             'categories' => Lead::query()->whereNotNull('category')->where('category', '!=', '')->distinct()->orderBy('category')->pluck('category'),
             'locations' => Lead::query()->whereNotNull('search_location')->where('search_location', '!=', '')->distinct()->orderBy('search_location')->pluck('search_location'),
@@ -70,6 +72,7 @@ class LeadController extends Controller
         return view('leads.form', [
             'lead' => $lead,
             'statuses' => LeadStatus::cases(),
+            'contactMethods' => ContactMethod::cases(),
         ]);
     }
 
@@ -90,7 +93,7 @@ class LeadController extends Controller
         $lead = new Lead;
         $lead->fill($data);
         $lead->status = LeadStatus::from($data['status']);
-        if ($lead->status !== LeadStatus::New && $lead->status !== LeadStatus::Lost) {
+        if (($lead->status !== LeadStatus::New && $lead->status !== LeadStatus::Lost) || $lead->contact_method !== null) {
             $lead->last_contacted_at = now();
         }
         $lead->save();
@@ -105,6 +108,7 @@ class LeadController extends Controller
         return view('leads.show', [
             'lead' => $lead,
             'statuses' => LeadStatus::cases(),
+            'contactMethods' => ContactMethod::cases(),
             'tags' => Tag::query()->orderBy('name')->get(),
         ]);
     }
@@ -116,6 +120,7 @@ class LeadController extends Controller
         return view('leads.form', [
             'lead' => $lead,
             'statuses' => LeadStatus::cases(),
+            'contactMethods' => ContactMethod::cases(),
         ]);
     }
 
@@ -138,7 +143,10 @@ class LeadController extends Controller
 
         $lead->fill($data);
         $lead->status = $newStatus;
-        if ($previousStatus !== $newStatus && $newStatus !== LeadStatus::New && $newStatus !== LeadStatus::Lost && $lead->last_contacted_at === null) {
+        if ($lead->last_contacted_at === null && (
+            ($previousStatus !== $newStatus && $newStatus !== LeadStatus::New && $newStatus !== LeadStatus::Lost)
+            || $lead->contact_method !== null
+        )) {
             $lead->last_contacted_at = now();
         }
         $lead->save();
@@ -162,6 +170,22 @@ class LeadController extends Controller
         $lead->changeStatus(LeadStatus::from($validated['status']));
 
         return back()->with('status', 'Status updated to '.$lead->status->label().'.');
+    }
+
+    public function updateContactMethod(Request $request, Lead $lead): RedirectResponse
+    {
+        $validated = $request->validate([
+            'contact_method' => ['nullable', Rule::enum(ContactMethod::class)],
+        ]);
+
+        $rawMethod = $validated['contact_method'] ?? null;
+        $method = $rawMethod !== null ? ContactMethod::from($rawMethod) : null;
+
+        $lead->changeContactMethod($method);
+
+        return back()->with('status', $method !== null
+            ? 'Contacted via '.$method->label().' saved.'
+            : 'Contact method cleared.');
     }
 
     public function toggleStar(Lead $lead): RedirectResponse
@@ -244,9 +268,12 @@ class LeadController extends Controller
      */
     public function bulk(Request $request): RedirectResponse
     {
-        $actions = ['star', 'unstar', 'add_tag', 'remove_tag', 'delete'];
+        $actions = ['star', 'unstar', 'add_tag', 'remove_tag', 'delete', 'contact:clear'];
         foreach (LeadStatus::cases() as $status) {
             $actions[] = 'status:'.$status->value;
+        }
+        foreach (ContactMethod::cases() as $method) {
+            $actions[] = 'contact:'.$method->value;
         }
 
         $validated = $request->validate([
@@ -287,6 +314,28 @@ class LeadController extends Controller
             }
 
             return back()->with('status', "{$count} lead(s) moved to {$status->label()}.");
+        }
+
+        if (str_starts_with($action, 'contact:')) {
+            $rawMethod = substr($action, 8);
+            if ($rawMethod === 'clear') {
+                foreach ($leads as $lead) {
+                    $lead->changeContactMethod(null);
+                }
+
+                return back()->with('status', "Contact method cleared on {$count} lead(s).");
+            }
+
+            $method = ContactMethod::tryFrom($rawMethod);
+            if ($method === null) {
+                throw ValidationException::withMessages(['action' => 'Unknown contact method.']);
+            }
+
+            foreach ($leads as $lead) {
+                $lead->changeContactMethod($method);
+            }
+
+            return back()->with('status', "{$count} lead(s) marked contacted via {$method->label()}.");
         }
 
         $tag = Tag::query()->find($validated['tag_id'] ?? null);
@@ -348,6 +397,7 @@ class LeadController extends Controller
         $filters = [
             'q' => trim((string) $request->query('q', '')),
             'status' => (string) $request->query('status', ''),
+            'contact_method' => (string) $request->query('contact_method', ''),
             'email' => (string) $request->query('email', ''),
             'website' => (string) $request->query('website', ''),
             'phone' => (string) $request->query('phone', ''),
@@ -422,6 +472,7 @@ class LeadController extends Controller
                 ? Carbon::parse($validated['collected_at'])->format('Y-m-d H:i:s')
                 : null,
             'status' => $validated['status'],
+            'contact_method' => $validated['contact_method'] ?? null,
             'is_starred' => $request->boolean('is_starred'),
             'follow_up_at' => ! empty($validated['follow_up_at'])
                 ? Carbon::parse($validated['follow_up_at'])->toDateString()

@@ -214,6 +214,19 @@
                     </div>
 
                     <div class="field">
+                        <label for="contact_method">Contacted via</label>
+                        <select id="contact_method" name="contact_method" class="select @error('contact_method') is-invalid @enderror">
+                            <option value="">Not set</option>
+                            @foreach ($contactMethods as $method)
+                                <option value="{{ $method->value }}" @selected(old('contact_method', $lead->contact_method?->value) === $method->value)>{{ $method->label() }}</option>
+                            @endforeach
+                        </select>
+                        @error('contact_method')
+                            <p class="field-error">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div class="field">
                         <label for="follow_up_at">Follow-up date</label>
                         <input id="follow_up_at" type="date" name="follow_up_at" value="{{ old('follow_up_at', $lead->follow_up_at?->format('Y-m-d')) }}" class="input @error('follow_up_at') is-invalid @enderror">
                         @error('follow_up_at')

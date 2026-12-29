@@ -21,7 +21,7 @@
 
 @section('content')
     <nav class="filter-tabs" aria-label="Quick filters">
-        <a href="{{ route('leads.index') }}" class="filter-tab {{ ! isset($filters['email']) && ! isset($filters['website']) && ! isset($filters['phone']) && ! isset($filters['starred']) && ! isset($filters['follow_up']) ? 'is-active' : '' }}">
+        <a href="{{ route('leads.index') }}" class="filter-tab {{ ! isset($filters['email']) && ! isset($filters['website']) && ! isset($filters['phone']) && ! isset($filters['starred']) && ! isset($filters['follow_up']) && ! isset($filters['contact_method']) ? 'is-active' : '' }}">
             All <span class="tab-count">{{ $tabs['all'] }}</span>
         </a>
         <a href="{{ route('leads.index', ['email' => 'yes']) }}" class="filter-tab {{ ($filters['email'] ?? '') === 'yes' ? 'is-active' : '' }}">
@@ -70,6 +70,17 @@
                     @foreach ($statuses as $status)
                         <option value="{{ $status->value }}" @selected(($filters['status'] ?? '') === $status->value)>{{ $status->label() }}</option>
                     @endforeach
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="filter-contact-method">Contacted via</label>
+                <select id="filter-contact-method" name="contact_method" class="select">
+                    <option value="">All contact methods</option>
+                    @foreach ($contactMethods as $method)
+                        <option value="{{ $method->value }}" @selected(($filters['contact_method'] ?? '') === $method->value)>{{ $method->label() }}</option>
+                    @endforeach
+                    <option value="none" @selected(($filters['contact_method'] ?? '') === 'none')>Not contacted yet</option>
                 </select>
             </div>
 
@@ -185,6 +196,12 @@
                         <option value="status:{{ $status->value }}">Set status: {{ $status->label() }}</option>
                     @endforeach
                 </optgroup>
+                <optgroup label="Contacted via">
+                    @foreach ($contactMethods as $method)
+                        <option value="contact:{{ $method->value }}">Set contacted via: {{ $method->label() }}</option>
+                    @endforeach
+                    <option value="contact:clear">Clear contact method</option>
+                </optgroup>
                 <optgroup label="Organise">
                     <option value="star">Star</option>
                     <option value="unstar">Remove star</option>
@@ -242,6 +259,7 @@
                             <th class="col-location">Location</th>
                             <th class="col-rating">Rating</th>
                             <th class="col-status">Status</th>
+                            <th class="col-contact-method">Contacted via</th>
                             <th class="col-followup">Follow-up</th>
                             <th class="col-actions text-right">Actions</th>
                         </tr>
@@ -329,6 +347,18 @@
                                         <select name="status" class="status-select status-{{ $lead->status->value }}" onchange="this.form.submit()" aria-label="Status for {{ $lead->name }}">
                                             @foreach ($statuses as $status)
                                                 <option value="{{ $status->value }}" @selected($lead->status === $status)>{{ $status->label() }}</option>
+                                            @endforeach
+                                        </select>
+                                    </form>
+                                </td>
+                                <td class="col-contact-method">
+                                    <form method="POST" action="{{ route('leads.contact-method', $lead) }}" class="contact-method-form">
+                                        @csrf
+                                        @method('PATCH')
+                                        <select name="contact_method" class="contact-select {{ $lead->contact_method ? 'contact-'.$lead->contact_method->tone() : '' }}" onchange="this.form.submit()" aria-label="Contacted via for {{ $lead->name }}">
+                                            <option value="" @selected($lead->contact_method === null)>Not set</option>
+                                            @foreach ($contactMethods as $method)
+                                                <option value="{{ $method->value }}" @selected($lead->contact_method === $method)>{{ $method->label() }}</option>
                                             @endforeach
                                         </select>
                                     </form>

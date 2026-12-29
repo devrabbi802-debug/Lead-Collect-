@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
 use App\Models\Lead;
 use App\Models\LeadNote;
@@ -214,6 +215,7 @@ class LeadManagementTest extends TestCase
             'search_location' => 'Dhanmondi, Dhaka',
             'collected_at' => '2026-12-20T10:15',
             'status' => 'new',
+            'contact_method' => 'instagram',
             'is_starred' => '1',
         ]);
 
@@ -231,6 +233,8 @@ class LeadManagementTest extends TestCase
         $this->assertSame('2026-12-20 10:15:00', $lead->collected_at?->format('Y-m-d H:i:s'));
         $this->assertTrue($lead->is_starred);
         $this->assertSame(LeadStatus::New, $lead->status);
+        $this->assertSame(ContactMethod::Instagram, $lead->contact_method);
+        $this->assertNotNull($lead->last_contacted_at);
         $this->assertSame('pid:chijnewplace', $lead->dedupe_key);
     }
 
@@ -266,8 +270,9 @@ class LeadManagementTest extends TestCase
                 'website' => 'not a website',
                 'socials' => ['facebook' => 'not-a-url'],
                 'status' => 'bogus',
+                'contact_method' => 'pigeon',
             ])
-            ->assertSessionHasErrors(['name', 'rating', 'reviews', 'latitude', 'website', 'socials.facebook', 'status']);
+            ->assertSessionHasErrors(['name', 'rating', 'reviews', 'latitude', 'website', 'socials.facebook', 'status', 'contact_method']);
 
         $this->assertSame(0, Lead::query()->count());
     }
@@ -291,6 +296,7 @@ class LeadManagementTest extends TestCase
             'description' => 'Updated description',
             'address' => 'Updated address',
             'status' => 'contacted',
+            'contact_method' => 'whatsapp',
             'follow_up_at' => '2027-01-15',
         ]);
 
@@ -302,6 +308,7 @@ class LeadManagementTest extends TestCase
         $this->assertSame(['one@example.com', 'two@example.com'], $lead->emails);
         $this->assertSame('https://updated.example.com/', $lead->website);
         $this->assertSame(LeadStatus::Contacted, $lead->status);
+        $this->assertSame(ContactMethod::WhatsApp, $lead->contact_method);
         $this->assertNotNull($lead->last_contacted_at);
         $this->assertSame('2027-01-15', $lead->follow_up_at?->format('Y-m-d'));
     }
@@ -344,6 +351,77 @@ class LeadManagementTest extends TestCase
             ->assertSessionHasErrors('status');
 
         $this->assertSame(LeadStatus::Contacted, $lead->fresh()->status);
+    }
+
+    public function test_contact_method_can_be_updated_filtered_and_bulk_updated(): void
+    {
+        $user = User::factory()->create();
+        $lead = Lead::factory()->create([
+            'status' => LeadStatus::New,
+            'contact_method' => null,
+            'last_contacted_at' => null,
+        ]);
+        $emailLead = Lead::factory()->create([
+            'status' => LeadStatus::Contacted,
+            'contact_method' => ContactMethod::Email,
+            'last_contacted_at' => now(),
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('leads.index'))
+            ->assertOk()
+            ->assertSee('Contacted via')
+            ->assertSee('contact-select', false);
+
+        $this->actingAs($user)
+            ->from(route('leads.index'))
+            ->patch(route('leads.contact-method', $lead), ['contact_method' => 'whatsapp'])
+            ->assertRedirect(route('leads.index'));
+
+        $lead->refresh();
+        $this->assertSame(ContactMethod::WhatsApp, $lead->contact_method);
+        $this->assertNotNull($lead->last_contacted_at);
+
+        $this->actingAs($user)
+            ->patch(route('leads.contact-method', $lead), ['contact_method' => 'pigeon'])
+            ->assertSessionHasErrors('contact_method');
+        $this->assertSame(ContactMethod::WhatsApp, $lead->fresh()->contact_method);
+
+        $this->actingAs($user)
+            ->get(route('leads.index', ['contact_method' => 'whatsapp']))
+            ->assertOk()
+            ->assertSee($lead->name)
+            ->assertDontSee($emailLead->name);
+
+        $this->actingAs($user)
+            ->get(route('leads.index', ['contact_method' => 'none']))
+            ->assertOk()
+            ->assertDontSee($lead->name)
+            ->assertDontSee($emailLead->name);
+
+        $this->actingAs($user)
+            ->get(route('leads.show', $lead))
+            ->assertOk()
+            ->assertSee('Contacted via WhatsApp')
+            ->assertSee('id="side-contact-method"', false);
+
+        $this->actingAs($user)
+            ->patch(route('leads.contact-method', $lead), ['contact_method' => ''])
+            ->assertRedirect();
+        $this->assertNull($lead->fresh()->contact_method);
+        $this->assertNotNull($lead->fresh()->last_contacted_at);
+
+        $this->actingAs($user)
+            ->post(route('leads.bulk'), ['ids' => [$lead->id, $emailLead->id], 'action' => 'contact:instagram'])
+            ->assertRedirect();
+        $this->assertSame(ContactMethod::Instagram, $lead->fresh()->contact_method);
+        $this->assertSame(ContactMethod::Instagram, $emailLead->fresh()->contact_method);
+
+        $this->actingAs($user)
+            ->post(route('leads.bulk'), ['ids' => [$lead->id], 'action' => 'contact:clear'])
+            ->assertRedirect();
+        $this->assertNull($lead->fresh()->contact_method);
+        $this->assertSame(ContactMethod::Instagram, $emailLead->fresh()->contact_method);
     }
 
     public function test_user_can_star_and_unstar_a_lead(): void

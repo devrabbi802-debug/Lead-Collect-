@@ -2659,3 +2659,76 @@ html[data-theme="dark"] .auth-wrap {
         radial-gradient(55% 45% at 90% 90%, rgba(37, 132, 96, 0.18), transparent 60%),
         linear-gradient(160deg, #08211a 0%, #050f0d 100%);
 }
+
+/* ---------- Contacted via (contact method) ---------- */
+
+.leads-table .col-contact-method { min-width: 128px; }
+
+.contact-select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding: 4px 24px 4px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background-color: var(--surface);
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2366756e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+}
+
+.contact-select:hover { border-color: var(--border-strong); }
+.contact-select option { color: var(--ink); background: #fff; }
+
+.contact-select.contact-whatsapp { color: #067647; background-color: #ecfdf3; border-color: #abefc6; }
+.contact-select.contact-email { color: var(--blue); background-color: var(--blue-bg); border-color: var(--blue-border); }
+.contact-select.contact-instagram { color: var(--pink); background-color: var(--pink-bg); border-color: var(--pink-border); }
+.contact-select.contact-other { color: var(--slate); background-color: var(--slate-bg); border-color: var(--slate-border); }
+
+.contact-badge-whatsapp { color: #067647; background: #ecfdf3; border-color: #abefc6; }
+.contact-badge-email { color: var(--blue); background: var(--blue-bg); border-color: var(--blue-border); }
+.contact-badge-instagram { color: var(--pink); background: var(--pink-bg); border-color: var(--pink-border); }
+.contact-badge-other { color: var(--slate); background: var(--slate-bg); border-color: var(--slate-border); }
+
+html[data-theme="dark"] .contact-select {
+    background-color: var(--surface);
+    border-color: var(--border);
+    color: var(--muted);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2391a8a1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+}
+
+html[data-theme="dark"] .contact-select option {
+    color: var(--ink);
+    background: #111e1a;
+}
+
+html[data-theme="dark"] .contact-select.contact-whatsapp,
+html[data-theme="dark"] .contact-badge-whatsapp {
+    color: #8fe6bd;
+    background-color: #0f2a20;
+    border-color: #1f4a39;
+}
+
+html[data-theme="dark"] .contact-select.contact-email,
+html[data-theme="dark"] .contact-badge-email {
+    color: var(--blue);
+    background-color: var(--blue-bg);
+    border-color: var(--blue-border);
+}
+
+html[data-theme="dark"] .contact-select.contact-instagram,
+html[data-theme="dark"] .contact-badge-instagram {
+    color: var(--pink);
+    background-color: var(--pink-bg);
+    border-color: var(--pink-border);
+}
+
+html[data-theme="dark"] .contact-select.contact-other,
+html[data-theme="dark"] .contact-badge-other {
+    color: var(--slate);
+    background-color: var(--slate-bg);
+    border-color: var(--slate-border);
+}

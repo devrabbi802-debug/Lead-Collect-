@@ -80,7 +80,7 @@ Two records with the same brand name and phone but *different non-empty addresse
 
 - **Default mode (safe merge):** existing leads only get blank fields filled; new emails and social profiles are merged in. Already up-to-date rows count as **Unchanged**.
 - **Overwrite mode** (`--overwrite` or the checkbox on the import page): non-empty values from the file replace existing fields.
-- **Management data is never touched by imports**: status, star, tags, notes, follow-up date and last-contacted time always stay as you set them.
+- **Management data is never touched by imports**: status, contacted via, star, tags, notes, follow-up date and last-contacted time always stay as you set them.
 
 Each import is saved in **Import history** with its filename, who imported it, counts and error details. Failed files (wrong format, missing `Company Name` header, etc.) are recorded as failed imports with the reason.
 
@@ -90,14 +90,15 @@ Each import is saved in **Import history** with its filename, who imported it, c
 
 - **Dark mode by default** – the whole app (login, dashboard, leads, imports, tags, Extension Sync) uses a dark theme; click the sun/moon button in the top bar to switch to light mode. The choice is saved in the browser (`localStorage`). Soft/hard refresh once after upgrading to load the new stylesheet.
 - **Dashboard** – totals, email/website/phone coverage, pipeline breakdown, follow-ups due today or overdue, top categories/locations, recent leads and imports.
-- **Leads** – full-text search (name, category, phone, email, address, description, website, Place ID, search metadata) plus quick tabs (Has email, Has website, No website, Has phone, Starred, Follow-up due) and filters for status, category, searched location, source, tag, follow-up window, sorting and page size. **Hold Ctrl (⌘ on Mac) and click any text or phone number in the table to copy it** — a toast confirms what was copied (website links copy the full URL).
-- **Bulk actions** – select rows to change status, star/unstar, add/remove a tag, delete, or **export only the selected leads**. Leaving nothing selected exports the whole filtered result set.
-- **Lead page** – full business details, clickable email/website/Google Maps/social links, source & location facts, timeline notes, status quick-change, follow-up date, tags, and quick actions.
+- **Leads** – full-text search (name, category, phone, email, address, description, website, Place ID, search metadata) plus quick tabs (Has email, Has website, No website, Has phone, Starred, Follow-up due) and filters for status, contacted via (WhatsApp, Email, Instagram, Other, or not contacted yet), category, searched location, source, tag, follow-up window, sorting and page size. **Hold Ctrl (⌘ on Mac) and click any text or phone number in the table to copy it** — a toast confirms what was copied (website links copy the full URL).
+- **Bulk actions** – select rows to change status, set/clear contacted via, star/unstar, add/remove a tag, delete, or **export only the selected leads**. Leaving nothing selected exports the whole filtered result set.
+- **Lead page** – full business details, clickable email/website/Google Maps/social links, source & location facts, timeline notes, status quick-change, contacted via quick-change, follow-up date, tags, and quick actions.
 - **WhatsApp on phone click** – clicking any phone number (Leads table, Dashboard recent leads, lead page) opens official **WhatsApp Web** (`https://web.whatsapp.com/send?phone=<number>&text=…`) in a new tab with a prefilled message, e.g. *“Hello Smiles On Eglinton, I came across your business on Google Maps…”*. Using WhatsApp Web directly avoids `wa.me` handing off to a *WhatsApp Beta* app installed/registered on Windows. Numbers without a country code get the default one; local `0…` numbers and `00…` international prefixes are normalized. Change the message, country code or link target in `.env` (see Configuration); Ctrl+click still copies the plain phone number.
 - **Pipeline statuses** – New → Contacted → Qualified → Converted / Lost. Moving a lead beyond New stamps *Last contacted* the first time.
+- **Contacted via** – track the outreach channel separately with **WhatsApp**, **Email**, **Instagram** or **Other** (optional). Change it inline from the Leads table dropdown, in bulk, on the lead page or in the add/edit form; setting a channel also stamps *Last contacted* the first time.
 - **Manual add/edit** – create or edit any field; website/URLs are validated and normalized, emails parsed one per line, socials sanitized.
 - **Tags** – create/rename/recolour/delete on the **Tags** page, or type a new/existing tag directly on a lead page. Deleting a tag never deletes leads.
-- **Export** – Excel (`.xlsx`) or CSV for the current filter or selection. The workbook keeps MapLead's original 23 columns (hyperlinks, formatting, frozen header, auto-filter) and appends `Status`, `Tags`, `Follow Up`, `Starred`, `Notes`. Exports can be re-imported into MapLead Manager (or opened in Excel).
+- **Export** – Excel (`.xlsx`) or CSV for the current filter or selection. The workbook keeps MapLead's original 23 columns (hyperlinks, formatting, frozen header, auto-filter) and appends `Status`, `Contacted Via`, `Tags`, `Follow Up`, `Starred`, `Notes`. Exports can be re-imported into MapLead Manager (or opened in Excel).
 
 ---
 
@@ -142,7 +143,7 @@ All standard Laravel settings live in `.env`.
 ## Tests
 
 ```bash
-php artisan test            # 68 tests, 566 assertions (SQLite in-memory, offline)
+php artisan test            # 69 tests, 606 assertions (SQLite in-memory, offline)
 php artisan test --filter=LeadImportTest
 ```
 
@@ -155,6 +156,7 @@ Coverage includes: importing the real extension-generated `.xlsx`/`.csv` fixture
 ```
 app/
   Enums/LeadStatus.php              Pipeline status enum (new, contacted, qualified, converted, lost)
+  Enums/ContactMethod.php           Contacted-via enum (whatsapp, email, instagram, other)
   Models/Lead.php, Tag.php, LeadNote.php, Import.php
   Services/LeadImportService.php    PhpSpreadsheet reader + dedupe/merge engine
   Services/LeadExporter.php         MapLead-compatible .xlsx and CSV writer
@@ -165,7 +167,7 @@ app/
   Http/Requests/                    LeadRequest, LoginRequest
   Console/Commands/ImportLeadsCommand.php   php artisan leads:import
 database/
-  migrations/                       imports, leads, tags, lead_tag, lead_notes
+  migrations/                       imports, leads (incl. contact_method), tags, lead_tag, lead_notes
   factories/, seeders/              Factories for tests; admin + starter tags seeder
 resources/
   views/                            Blade layout, dashboard, leads, imports, tags, extension, auth

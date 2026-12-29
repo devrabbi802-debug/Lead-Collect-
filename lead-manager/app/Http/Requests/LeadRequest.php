@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -59,6 +60,7 @@ class LeadRequest extends FormRequest
             'search_location' => ['nullable', 'string', 'max:255'],
             'collected_at' => ['nullable', 'date'],
             'status' => ['required', Rule::enum(LeadStatus::class)],
+            'contact_method' => ['nullable', Rule::enum(ContactMethod::class)],
             'is_starred' => ['nullable', 'boolean'],
             'follow_up_at' => ['nullable', 'date'],
         ];
@@ -79,6 +81,7 @@ class LeadRequest extends FormRequest
             'socials.youtube' => 'YouTube URL',
             'socials.tiktok' => 'TikTok URL',
             'place_id' => 'Place ID',
+            'contact_method' => 'contacted via',
             'follow_up_at' => 'follow-up date',
             'collected_at' => 'collected date',
         ];

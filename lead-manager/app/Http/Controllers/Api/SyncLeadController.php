@@ -65,6 +65,8 @@ class SyncLeadController extends Controller
             'collectedAt' => $lead->collected_at?->toIso8601String() ?? '',
             'status' => $lead->status->value,
             'statusLabel' => $lead->status->label(),
+            'contactMethod' => $lead->contact_method?->value,
+            'contactMethodLabel' => $lead->contact_method?->label(),
             'tags' => $lead->tags->pluck('name')->values()->all(),
             'followUpAt' => $lead->follow_up_at?->toDateString(),
             'lastContactedAt' => $lead->last_contacted_at?->toIso8601String(),

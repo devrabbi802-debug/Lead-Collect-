@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ContactMethod;
 use App\Enums\LeadStatus;
 use App\Support\LeadNormalizer;
 use Database\Factories\LeadFactory;
@@ -38,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'search_location',
     'collected_at',
     'status',
+    'contact_method',
     'is_starred',
     'follow_up_at',
     'last_contacted_at',
@@ -157,6 +159,7 @@ class Lead extends Model
             'longitude' => 'float',
             'collected_at' => 'datetime',
             'status' => LeadStatus::class,
+            'contact_method' => ContactMethod::class,
             'is_starred' => 'boolean',
             'follow_up_at' => 'date',
             'last_contacted_at' => 'datetime',
@@ -335,6 +338,20 @@ class Lead extends Model
     }
 
     /**
+     * Update the outbound channel used to contact this lead and stamp the first contact time.
+     */
+    public function changeContactMethod(?ContactMethod $method): void
+    {
+        $this->contact_method = $method;
+
+        if ($method !== null && $this->last_contacted_at === null) {
+            $this->last_contacted_at = now();
+        }
+
+        $this->save();
+    }
+
+    /**
      * @param  array<string, mixed>  $filters
      */
     #[Scope]
@@ -342,6 +359,7 @@ class Lead extends Model
     {
         $query->search($filters['q'] ?? null)
             ->withStatus($filters['status'] ?? null)
+            ->filterContactMethod($filters['contact_method'] ?? null)
             ->filterEmail($filters['email'] ?? null)
             ->filterWebsite($filters['website'] ?? null)
             ->filterPhone($filters['phone'] ?? null)
@@ -392,6 +410,20 @@ class Lead extends Model
         }
 
         $query->where('status', $status);
+    }
+
+    #[Scope]
+    protected function filterContactMethod(Builder $query, ?string $method): void
+    {
+        if ($method === 'none') {
+            $query->whereNull('contact_method');
+
+            return;
+        }
+
+        if ($method !== null && ContactMethod::tryFrom($method) instanceof ContactMethod) {
+            $query->where('contact_method', $method);
+        }
     }
 
     #[Scope]
