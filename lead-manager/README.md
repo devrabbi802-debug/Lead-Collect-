@@ -96,7 +96,7 @@ Each import is saved in **Import history** with its filename, who imported it, c
 - **WhatsApp on phone click** – clicking any phone number (Leads table, Dashboard recent leads, lead page) opens official **WhatsApp Web** (`https://web.whatsapp.com/send?phone=<number>&text=…`) in a new tab with a prefilled message, e.g. *“Hello Smiles On Eglinton, I came across your business on Google Maps…”*. Using WhatsApp Web directly avoids `wa.me` handing off to a *WhatsApp Beta* app installed/registered on Windows. Numbers without a country code get the default one; local `0…` numbers and `00…` international prefixes are normalized. Change the message, country code or link target in `.env` (see Configuration); Ctrl+click still copies the plain phone number.
 - **Pipeline statuses** – New → Contacted → Qualified → Converted / Lost. Moving a lead beyond New stamps *Last contacted* the first time.
 - **Contacted via** – track the outreach channel separately with **WhatsApp**, **Email**, **Instagram** or **Other** (optional). Change it inline from the Leads table dropdown, in bulk, on the lead page or in the add/edit form; setting a channel also stamps *Last contacted* the first time.
-- **WhatsApp status (manual)** – click the toggle button beside the phone number in the Leads table to cycle **WhatsApp?** (not checked) → **WhatsApp ✓** (has WhatsApp) → **No WhatsApp**, inline without reloading. Also available in bulk, on the lead page, in the add/edit form and as a filter. Automatic registration checking is not reliable without WhatsApp Business API, so this is intentionally manual.
+- **WhatsApp status (manual)** – every lead defaults to **No WhatsApp**; click the toggle button beside the phone number in the Leads table to switch between **No WhatsApp** and **WhatsApp ✓** (has WhatsApp), inline without reloading. Also available in bulk, on the lead page, in the add/edit form and as a filter. Automatic registration checking is not reliable without WhatsApp Business API, so this is intentionally manual.
 - **Manual add/edit** – create or edit any field; website/URLs are validated and normalized, emails parsed one per line, socials sanitized.
 - **Tags** – create/rename/recolour/delete on the **Tags** page, or type a new/existing tag directly on a lead page. Deleting a tag never deletes leads.
 - **Export** – Excel (`.xlsx`) or CSV for the current filter or selection. The workbook keeps MapLead's original 23 columns (hyperlinks, formatting, frozen header, auto-filter) and appends `Status`, `Contacted Via`, `WhatsApp`, `Tags`, `Follow Up`, `Starred`, `Notes`. Exports can be re-imported into MapLead Manager (or opened in Excel).
@@ -144,7 +144,7 @@ All standard Laravel settings live in `.env`.
 ## Tests
 
 ```bash
-php artisan test            # 71 tests, 658 assertions (SQLite in-memory, offline)
+php artisan test            # 71 tests, 660 assertions (SQLite in-memory, offline)
 php artisan test --filter=LeadImportTest
 ```
 
