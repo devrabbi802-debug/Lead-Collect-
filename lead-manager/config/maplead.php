@@ -24,7 +24,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | The Chrome extension sends this token as a Bearer token when it reads
-    | leads from /api/leads. Leave it empty to disable the sync API.
+    | leads from /api/leads or relays email through /api/mail/send. Leave it
+    | empty to disable both extension API endpoints.
     |
     */
 

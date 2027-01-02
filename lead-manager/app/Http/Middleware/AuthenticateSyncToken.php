@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 class AuthenticateSyncToken
 {
     /**
-     * Allow read-only extension sync requests that carry the configured bearer token.
+     * Allow extension API requests (lead sync and email relay) that carry the configured bearer token.
      */
     public function handle(Request $request, Closure $next): Response
     {

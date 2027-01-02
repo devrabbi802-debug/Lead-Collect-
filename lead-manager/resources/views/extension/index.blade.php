@@ -13,7 +13,7 @@
     <div class="page-intro">
         <div>
             <h1>Show all leads together in the extension</h1>
-            <p>Connect the MapLead Chrome extension to this app. The extension reads your leads from here and shows them in its <strong>Results</strong> list together with the leads collected in the browser.</p>
+            <p>Connect the MapLead Chrome extension to this app. The extension reads your leads from here and shows them in its <strong>Results</strong> list together with the leads collected in the browser. It can also relay selected-lead emails through this app’s mail settings or an SMTP account entered in the extension.</p>
         </div>
     </div>
 
@@ -22,7 +22,7 @@
             <x-icon name="x" />
             <div>
                 <strong>Sync token is not configured.</strong>
-                Add <code>MAPLEAD_SYNC_TOKEN=your-long-random-token</code> to <code>.env</code> (and <code>.env.example</code> for other installs), then run <code>php artisan config:clear</code>. Until then the sync API rejects every request.
+                Add <code>MAPLEAD_SYNC_TOKEN=your-long-random-token</code> to <code>.env</code> (and <code>.env.example</code> for other installs), then run <code>php artisan config:clear</code>. Until then the extension API rejects every request.
             </div>
         </div>
     @endif
@@ -53,7 +53,7 @@
                             <x-icon name="copy" /> <span data-copy-label>Copy</span>
                         </button>
                     </div>
-                    <p class="field-hint">Read-only access token sent as <code>Authorization: Bearer &lt;token&gt;</code>. Keep it private — anyone with it can read your leads.</p>
+                    <p class="field-hint">Access token sent as <code>Authorization: Bearer &lt;token&gt;</code>. It can read your leads and relay email through <code>/api/mail/send</code>. Keep it private — anyone with it can read your leads and send email from this app.</p>
                 </div>
 
                 <div class="fact-box">
@@ -108,8 +108,9 @@
                 <ul class="check-list extension-notes">
                     <li><x-icon name="check" /> <span>The extension syncs automatically when you open its dashboard (and whenever you press <strong>Sync leads</strong>).</span></li>
                     <li><x-icon name="check" /> <span>Sync is read-only: editing or removing leads in the extension does not change what is stored here.</span></li>
+                    <li><x-icon name="check" /> <span>The same token also lets the extension send selected-lead emails through <code>/api/mail/send</code>, using this app’s <code>.env</code> mail settings or the SMTP account saved in the extension.</span></li>
                     <li><x-icon name="check" /> <span>Leads you add, import, edit, tag or mark in this app are picked up on the next sync.</span></li>
-                    <li><x-icon name="check" /> <span>To stop syncing, remove the token from the extension’s sync card or set <code>MAPLEAD_SYNC_TOKEN=</code> in <code>.env</code>.</span></li>
+                    <li><x-icon name="check" /> <span>To disconnect the extension, remove the token from the extension’s sync card or set <code>MAPLEAD_SYNC_TOKEN=</code> in <code>.env</code> (this disables both sync and the email relay).</span></li>
                 </ul>
             </div>
         </div>
@@ -120,7 +121,7 @@
             <h2>API reference</h2>
         </div>
         <div class="card-body stack">
-            <p class="text-muted">The sync API is a single read-only endpoint protected by the bearer token. It returns leads in the same JSON shape the extension uses locally.</p>
+            <p class="text-muted">The leads sync endpoint is read-only and protected by the bearer token. It returns leads in the same JSON shape the extension uses locally. The same token also protects <code>POST /api/mail/send</code>, which relays plain-text email through the Laravel mailer or runtime SMTP details supplied by the extension.</p>
             <pre class="code-block"><code>curl -H "Accept: application/json" \
      -H "Authorization: Bearer {{ $token !== '' ? $token : 'YOUR_SYNC_TOKEN' }}" \
      {{ $endpoint }}</code></pre>

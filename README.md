@@ -20,6 +20,7 @@
 - **একাধিক সার্চ একসাথে:** নতুন সার্চ করলে আগের লিস্টের সাথে যোগ হয় এবং ডুপ্লিকেট বাদ যায় (Place ID / নাম+ফোন+ঠিকানা ধরে)। তাই একই ক্যাটাগরির বিভিন্ন এলাকা সার্চ করে বড় লিস্ট বানানো যায়।
 - **টেবিলের ভেতরে:** ফিল্টার (Has email / Has website / No website / Has phone), টেক্সট সার্চ, রো সিলেক্ট করে শুধু সিলেক্টেড লিড এক্সপোর্ট, পেজিনেশন, রো ডিলিট, ব্রোকেন লোগোর জন্য মনোগ্রাম ফলব্যাক। ফুটারের **Rows per page** দিয়ে 25 / 50 / 100 / **All** — সব লিড এক পেজে দেখতে `All` বেছে নিন।
 - **Laravel Lead Manager sync (ঐচ্ছিক):** আপনার Laravel Lead Manager অ্যাপে ইমপোর্ট বা ম্যানেজ করা সব লিড এক্সটেনশনের Results লিস্টে লোকাল লিডগুলোর সাথে একসাথে দেখানো যায় (v1.1.0+)। বিস্তারিত নিচে।
+- **লিড সিলেক্ট করে ইমেইল পাঠানো:** Results-এ টিক করা লিডগুলোর প্রত্যেককে আলাদা ইমেইল পাঠান — Gmail/Outlook/cPanel SMTP (Laravel Lead Manager হয়ে) অথবা Resend / Brevo / SendGrid API key দিয়ে সরাসরি। টেমপ্লেট প্লেসহোল্ডার (`{name}`, `{website}`, `{phone}`…), টেস্ট ইমেইল, প্রতি-লিড সফল/ব্যর্থ স্ট্যাটাস ও ব্যর্থ ইমেইল রিট্রাই আছে। বিস্তারিত নিচে।
 - **অটো-সেভ:** লিড ও সেটিংস আপনার ব্রাউজারের `chrome.storage.local`-এ থাকে; অ্যাপ ট্যাব রিলোড/বন্ধ করলেও লিস্ট থাকে।
 - **ডার্ক মোড (v1.2.0+):** ড্যাশবোর্ড এখন ডিফল্টভাবে ডার্ক থিমে চলে; উপরের ডানদিকে সূর্য/চাঁদ আইকনে ক্লিক করে লাইট মোডে ফেরা যায়। পছন্দ ব্রাউজারে সেভ থাকে।
 
@@ -71,6 +72,7 @@
 - উপরে **Stats কার্ড**: Total leads, Phone numbers, Emails found, Websites, Logos found, Descriptions।
 - **ফিল্টার ট্যাব** ও **টেবিল সার্চ** দিয়ে লিড খুঁজুন। টেবিলে প্রতিটি রো-তে কোম্পানির লোগো/মনোগ্রাম, নাম, ক্যাটাগরি, ফোন, ইমেইল, ওয়েবসাইট (বা "No website" ব্যাজ), ঠিকানা, রেটিং ও রিভিউ, কোম্পানির বর্ণনা এবং Google Maps লিংক থাকে।
 - রো সিলেক্ট করলে **Export selected** হয়ে যায় (শুধু সিলেক্টেড লিড); কিছু সিলেক্ট না থাকলে বর্তমান ফিল্টারে যত লিড আছে সবগুলোই এক্সপোর্ট হয়। **Export Excel** বাটনে কতগুলো লিড যাবে তা সংখ্যায় দেখা যায়।
+- রো সিলেক্ট করে **Send email** চাপলে সিলেক্টেড লিডগুলোর ইমেইল পাঠানোর কম্পোজ ডায়ালগ খোলে (ব্যাজে দেখায় কতজনের বৈধ ইমেইল আছে)। আগে নিচের **ইমেইল সেটআপ** অংশে আপনার মেইল অ্যাকাউন্ট সেট করে নিন।
 - **Excel ফাইলে যা থাকে** (`Leads` শিট):
 
   `#`, `Company Name`, `Category`, `Phone`, `Email(s)`, `Has Website`, `Website`, `Logo` (এমবেড করা ইমেজ), `Description`, `Address`, `Rating`, `Reviews`, `Google Maps`, `Social Profiles`, `Business Status`, `Latitude`, `Longitude`, `Place ID`, `Source`, `Searched Category`, `Searched Location`, `Collected At`, `Logo URL`
@@ -111,7 +113,62 @@ Places মোড ব্যবহার করতে নিজের Google Cloud
 3. MapLead ড্যাশবোর্ডের **Laravel Lead Manager → Show all leads together** কার্ডে দুটি মান বসিয়ে **Sync leads** চাপুন।
 4. এরপর ড্যাশবোর্ড খুললেই অটো-সিঙ্ক হবে। সার্ভারের সব লিড Results লিস্টে লোকাল লিডের সাথে ডুপ্লিকেট ছাড়া যোগ হবে (মিল Place ID বা নাম + ফোন + ঠিকানা ধরে)। **Rows per page → All** দিলে সব লিড এক পেজে দেখা যাবে এবং একসাথে Excel/CSV এক্সপোর্ট করা যাবে।
 
-সিঙ্কটি **read-only** — এক্সটেনশনে কোনো লিড মুছলে বা বদলালে Laravel অ্যাপের ডেটা বদলায় না (লোকালি মুছে ফেলা synced লিড পরের সিঙ্কে আবার আসবে)। Laravel অ্যাপে যোগ, ইমপোর্ট, এডিট, ট্যাগ বা স্ট্যাটাস বদল করা লিড পরের সিঙ্কেই এক্সটেনশনে চলে আসে। টোকেন Laravel-এর `.env`-এর `MAPLEAD_SYNC_TOKEN`-এ থাকে; সেটি খালি রাখলে সিঙ্ক API বন্ধ থাকে।
+সিঙ্কটি **read-only** — এক্সটেনশনে কোনো লিড মুছলে বা বদলালে Laravel অ্যাপের ডেটা বদলায় না (লোকালি মুছে ফেলা synced লিড পরের সিঙ্কে আবার আসবে)। Laravel অ্যাপে যোগ, ইমপোর্ট, এডিট, ট্যাগ বা স্ট্যাটাস বদল করা লিড পরের সিঙ্কেই এক্সটেনশনে চলে আসে। টোকেন Laravel-এর `.env`-এর `MAPLEAD_SYNC_TOKEN`-এ থাকে; সেটি খালি রাখলে সিঙ্ক API ও ইমেইল রিলে — দুটোই বন্ধ থাকে।
+
+একই Lead Manager URL ও টোকেন দিয়ে এক্সটেনশন ইমেইলও পাঠাতে পারে — Laravel অ্যাপের `POST /api/mail/send` এন্ডপয়েন্টে। বিস্তারিত পরের অংশে। (এই সুবিধা পেতে `lead-manager/` ফোল্ডারের আপডেটেড কোড ব্যবহার করুন।)
+
+---
+
+## ইমেইল সেটআপ ও পাঠানো (Email outreach)
+
+ড্যাশবোর্ডের **Set up email sending** কার্ডে একবার ইমেইল অ্যাকাউন্ট কনফিগার করলে Results-এ টিক করা লিডগুলোর প্রত্যেককে আলাদা ইমেইল পাঠানো যায়।
+
+### ১. ইমেইল পাঠানোর উপায় বাছুন
+
+| Sending method | কী লাগবে | ইমেইল যায় কোথা দিয়ে |
+|---|---|---|
+| **SMTP via Lead Manager** (ডিফল্ট) | Laravel Lead Manager URL + Sync token (উপরের সিঙ্ক কার্ডে) এবং একটি SMTP অ্যাকাউন্ট (Gmail/Outlook/cPanel ইত্যাদি) | আপনার Laravel অ্যাপের `/api/mail/send` এন্ডপয়েন্ট হয়ে |
+| **Resend API** | Resend API key + Resend-এ ভেরিফাই করা ডোমেইনের sender email | ব্রাউজার থেকে সরাসরি `api.resend.com` |
+| **Brevo API** | Brevo API key + Brevo-তে ভেরিফাই করা sender email | ব্রাউজার থেকে সরাসরি `api.brevo.com` |
+| **SendGrid API** | SendGrid API key (Mail Send permission) + verified sender | ব্রাউজার থেকে সরাসরি `api.sendgrid.com` |
+
+**SMTP via Lead Manager চালু করার ধাপ:**
+
+1. `lead-manager` অ্যাপ চালু করুন (`cd lead-manager && php artisan serve`) এবং **Extension Sync** পেজ থেকে URL ও token নিয়ে উপরের **Laravel Lead Manager** কার্ডে বসান (সিঙ্ক আগে থেকেই সেট থাকলে নতুন কিছু লাগবে না)।
+2. Email settings কার্ডে **Sending method** = `SMTP via Lead Manager` রাখুন। **Sender name**, **Sender email (From)** ও ইচ্ছে হলে **Reply-to email** দিন।
+3. **SMTP server** অংশে মেইল অ্যাকাউন্টের host, port, security, username ও password/app password দিন। উদাহরণ:
+   - **Gmail:** host `smtp.gmail.com`, port `587`, security `TLS` (অথবা port `465`, security `SSL`), username আপনার Gmail ঠিকানা, password একটি **Google App Password** — সাধারণ Gmail পাসওয়ার্ড নয়। Google Account → Security → 2-Step Verification চালু করে App passwords তৈরি করুন।
+   - **Outlook / Microsoft 365:** host `smtp.office365.com`, port `587`, security `TLS`।
+   - **cPanel / নিজের হোস্টিং:** `mail.yourdomain.com`, port `465` + `SSL` (বা `587` + `TLS`)।
+4. **SMTP host খালি রাখলে** ইমেইল আপনার Laravel অ্যাপের `.env`-এর নিজস্ব মেইল সেটিংস (`MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` ইত্যাদি) দিয়ে যায়। আগে থেকেই Laravel মেইল কনফিগার করা থাকলে এক্সটেনশনে SMTP তথ্য দেওয়ার দরকার নেই; `.env`-এ `MAIL_MAILER=smtp` (বা `log` নয়) আছে কি না দেখে `php artisan config:clear` চালান।
+5. **Resend / Brevo / SendGrid** ব্যবহার করতে Laravel সার্ভার বা সিঙ্ক কার্ড লাগে না — শুধু API key ও ভেরিফাইড sender email দিন। SendGrid-এ API key-এর Mail Send permission আছে কি না নিশ্চিত করুন।
+
+> Lead Manager URL/token না থাকলে বা দরকারি তথ্য অসম্পূর্ণ থাকলে কার্ডের স্টেটাস **Needs setup** দেখাবে এবং compose ডায়ালগে **Open email settings** বাটন দেখাবে।
+
+### ২. টেস্ট ইমেইল ও টেমপ্লেট
+
+- **Send a test email** অংশে নিজের ইমেইল লিখে **Send test** চাপলে সেটআপ ঠিক আছে কি না যাচাই করতে একটি টেস্ট ইমেইল পাঠানো হয়।
+- **Default subject** ও **Default message** একবার লিখে রাখলে প্রতিবার কম্পোজ করার সময় সেগুলো আগে থেকে বসে থাকে; ডায়ালগে সেটি শুধু ওই পাঠানোর জন্য বদলানো যায়। কার্ডের ফিল্ডে বদল করলে সেটিই নতুন ডিফল্ট হিসেবে সেভ হয়। সব সেটিংস অটো-সেভ হয়।
+- টেমপ্লেটে ব্যবহারযোগ্য প্লেসহোল্ডার — প্রতিটি লিডের জন্য আলাদাভাবে বদলে যায়:
+
+| প্লেসহোল্ডার | কী বসে |
+|---|---|
+| `{name}` | ব্যবসার নাম |
+| `{category}` | ক্যাটাগরি |
+| `{website}` | ওয়েবসাইট URL |
+| `{phone}` | ফোন নম্বর |
+| `{address}` | ঠিকানা |
+| `{email}` | লিডের প্রাইমারি (প্রথম বৈধ) ইমেইল |
+
+অজানা প্লেসহোল্ডার যেমন আছে তেমনই থাকে। `{company}`-ও `{name}`-এর সমার্থক হিসেবে কাজ করে।
+
+### ৩. সিলেক্ট করা লিডকে ইমেইল পাঠানো
+
+1. Results টেবিলে এক বা একাধিক লিডের চেকবক্স টিক করুন। যেসব সিলেক্টেড লিডের বৈধ ইমেইল আছে সেগুলোর সংখ্যা **Send email** বাটনের ব্যাজে দেখাবে; ইমেইল নেই এমন লিড বাদ পড়বে।
+2. **Send email** ক্লিক করলে কম্পোজ ডায়ালগ খুলবে। বিষয় ও বার্তা এডিট করুন; ডানদিকে রেসিপিয়েন্ট তালিকা ও মোট সংখ্যা দেখা যাবে (কতজন ইমেইল ছাড়া বাদ পড়ছে তাও লেখা থাকবে)।
+3. **Send emails** চাপলে প্রতিটি লিডকে আলাদা করে (একজনের ইমেইল অন্যকে দেখা যায় না) একটার পর একটা পাঠানো হয়। মাঝপথে **Stop sending** চাপলে চলমান ইমেইলটি শেষ হয়ে তারপর থামবে।
+4. তালিকায় প্রতি লিডের অবস্থা দেখাবে — `Queued`, `Sending…`, `Sent`, `Failed` (ব্যর্থতার কারণসহ)। শেষে কোনো ইমেইল ব্যর্থ হলে বা থামিয়ে দিলে **Retry failed** / **Send remaining** দিয়ে শুধু বাকিগুলো আবার পাঠানো যায়; আগে সফল হওয়া ইমেইল আবার যায় না।
+5. ইমেইলগুলো প্লেইন টেক্সট হিসেবে যায় (কোনো HTML/অ্যাটাচমেন্ট নেই) এবং প্রতিটির মাঝে অল্প বিরতি (২৫০ms) থাকে। অনেকগুলো লিড একসাথে পাঠাতে সময় লাগতে পারে; ফ্রি মেইল সার্ভিসের দৈনিক সীমা ও অ্যান্টি-স্প্যাম নিয়ম খেয়াল রাখুন।
 
 ---
 
@@ -145,18 +202,24 @@ Places মোড ব্যবহার করতে নিজের Google Cloud
 | Places মোডে quota/billing error | Google Cloud বিলিং/কোটা চেক করুন; `Maximum results` কমিয়ে দেখুন। |
 | লোগো দেখাচ্ছে না | ওয়েবসাইট ইমেজ হটলিংক ব্লক করতে পারে বা ডাউনলোড ব্যর্থ হয়েছে। UI-তে মনোগ্রাম অক্ষর দেখায়; Excel-এ "View logo" লিংক থাকে (Logo URL কলামে আসল ঠিকানা)। |
 | কিছু লিস্টিং "listing card only" হয়ে আছে | ডিটেইল প্যানেল খুলতে ব্যর্থ হলে কার্ডে দৃশ্যমান তথ্য (নাম, ক্যাটাগরি, ঠিকানা, রেটিং) রাখা হয়; ফোন/ওয়েবসাইট ফাঁকা থাকতে পারে। |
+| **Send email** বাটনে ক্লিক করা যায় না বা ০ দেখাচ্ছে | আগে রো টিক করুন; সিলেক্টেড লিডগুলোর কোনো বৈধ ইমেইল না থাকলে ব্যাজ ০ থাকবে। ওয়েবসাইট enrich করুন বা **Has email** ফিল্টার থেকে লিড বাছুন। |
+| "Email sending is not ready yet" | Email settings কার্ডে দরকারি ঘর পূরণ করুন (Lead Manager URL/token, From email, SMTP বা API key)। ডায়ালগের **Open email settings** বাটনে ক্লিক করলে সরাসরি সঠিক ঘরে ফোকাস যাবে। |
+| `Could not reach the Lead Manager server` | `lead-manager` অ্যাপ চালু আছে কি না এবং সিঙ্ক কার্ডের URL ঠিক আছে কি না দেখুন। অন্য ডিভাইস থেকে ব্যবহার করলে LAN IP/ডোমেইন দিন; HTTPS না হলে ব্রাউজার মিশ্র-কনটেন্ট ব্লক করতে পারে। |
+| Gmail/Outlook SMTP auth failed | সাধারণ পাসওয়ার্ড কাজ করবে না — Gmail-এ 2-Step Verification চালু করে **App password** দিন। host/port/security মিলিয়ে দেখুন (Gmail: `smtp.gmail.com`, 587+TLS বা 465+SSL)। Sender email সাধারণত username-এর সঙ্গে একই হতে হবে। |
+| Resend/Brevo/SendGrid 401/403 বা sender rejected | API key ভুল/মেয়াদোত্তীর্ণ নয় কি না দেখুন, API key-তে Mail Send permission আছে কি না দেখুন এবং sender email/ডোমেইন ওই সার্ভিসে ভেরিফাই করা আছে কি না নিশ্চিত করুন (Resend-এ ডোমেইন ভেরিফাই করা লাগে)। |
+| কিছু ইমেইল Failed, বাকিগুলো Sent | প্রতিটি লিডের পাশে ব্যর্থতার কারণ লেখা থাকে; সমস্যা ঠিক করে ডায়ালগের **Retry failed** চাপলে শুধু ব্যর্থগুলো আবার যায়। |
 | Extension কাজ করছে না | `chrome://extensions`-এ MapLead-এর error আছে কি না দেখুন, Reload করুন। `extension/` ফোল্ডারটি `npm run build` দিয়ে নতুন করে বানান। |
 
 ---
 
 ## প্রাইভেসি, পারমিশন ও দায়িত্বশীল ব্যবহার
 
-- **সব ডেটা আপনার ব্রাউজারেই থাকে।** MapLead-এর কোনো নিজস্ব সার্ভার নেই; লিড, সেটিংস ও API key কোথাও পাঠানো হয় না (শুধু আপনি যখন সরাসরি Google Maps, Google API বা ব্যবসার ওয়েবসাইটে রিকোয়েস্ট করেন)।
+- **সব ডেটা আপনার ব্রাউজারেই থাকে।** MapLead-এর কোনো নিজস্ব সার্ভার নেই; লিড, সেটিংস, Google API key এবং ইমেইল সেটিংস (Resend/Brevo/SendGrid API key বা SMTP username/password) আপনার ব্রাউজারের `chrome.storage.local`-এ প্লেইন টেক্সটে থাকে। ইমেইল পাঠানোর সময় শুধু আপনি বেছে নেওয়া সার্ভিস (Resend/Brevo/SendGrid) অথবা আপনার নিজের Laravel Lead Manager URL-এ রিকোয়েস্ট যায়; অন্য কোথাও যায় না। বিশ্বাসযোগ্য নয় এমন কম্পিউটারে কী/পাসওয়ার্ড সেভ করবেন না।
 - **পারমিশনগুলোর কারণ:**
-  - `storage` — লিড ও সেটিংস লোকালি সেভ করা
+  - `storage` — লিড, সেটিংস ও ইমেইল কনফিগ লোকালি সেভ করা
   - `tabs`, `scripting` — Maps ট্যাব খোলা, সেখানে স্ক্রিপ্ট চালানো, কাজ শেষে ড্যাশবোর্ডে ফেরা ও Maps ট্যাব বন্ধ করা
   - `downloads` — Excel/CSV ফাইল সেভ করা
-  - `host_permissions: <all_urls>` — যেকোনো ব্যবসার ওয়েবসাইট/লোগো ফেচ করা, Google Maps ও Google API-তে রিকোয়েস্ট করা। এই কারণেই ইনস্টল করার সময় Chrome "Read and change your data on all websites" Warning দেখাতে পারে।
+  - `host_permissions: <all_urls>` — যেকোনো ব্যবসার ওয়েবসাইট/লোগো ফেচ করা, Google Maps ও Google API-তে রিকোয়েস্ট করা, এবং ইমেইল পাঠানোর জন্য আপনার বাছাই করা API বা Lead Manager সার্ভারে রিকোয়েস্ট করা। এই কারণেই ইনস্টল করার সময় Chrome "Read and change your data on all websites" Warning দেখাতে পারে।
 - **শুধু পাবলিক ডেটা:** লগইন-প্রোটেক্টেড পেজ, পেইড ডেটাবেস বা ব্যক্তিগত তথ্য অ্যাক্সেস করা হয় না। `robots.txt` ও ওয়েবসাইটের শর্ত মানা আপনার দায়িত্ব।
 - **Google-এর শর্তাবলি:** Google Maps-এর পেজ স্বয়ংক্রিয়ভাবে পড়া (Maps মোড) Google Maps-এর Terms of Service-এর সাথে সাংঘর্ষিক হতে পারে। বাণিজ্যিক বা কমপ্লায়েন্স-সংবেদনশীল কাজে **অফিসিয়াল Places API মোড** ব্যবহার করুন। এই টুল ব্যবহারের ঝুঁকি ও শর্ত মানার দায়িত্ব ব্যবহারকারীর।
 - **আউটরিচ:** প্রাপকদের ইমেইল/ফোনে যোগাযোগ করার আগে স্থানীয় অ্যান্টি-স্প্যাম, টেলিকম ও ডেটা-প্রাইভেসি আইন (যেমন বাংলাদেশে ডিজিটাল নিরাপত্তা/ডেটা প্রোটেকশন সংক্রান্ত প্রযোজ্য আইন) মেনে চলুন এবং অনুমতি/অপ্ট-আউট সম্মান করুন। সব তথ্য পাঠানোর আগে যাচাই করে নিন।
@@ -168,7 +231,7 @@ Places মোড ব্যবহার করতে নিজের Google Cloud
 ```bash
 npm install          # ডিপেন্ডেন্সি ইনস্টল (ExcelJS, esbuild, Playwright Core, linkedom)
 npm run build        # src/ → extension/ (bundled app.js সহ লোড করার মতো এক্সটেনশন)
-npm test             # ৫৩টি ইউনিট টেস্ট (HTML extract, enrichment, Places API mock, XLSX/CSV, utils, Laravel sync)
+npm test             # ৬০টি ইউনিট টেস্ট (HTML extract, enrichment, Places API mock, XLSX/CSV, utils, Laravel sync, email)
 npm run test:e2e     # লাইভ এন্ড-টু-এন্ড টেস্ট (আসল Chrome + Google Maps + ওয়েবসাইট + ডাউনলোড)
 ```
 
@@ -199,6 +262,7 @@ src/
     places-api.js        Places API (New) সার্চ + adaptive area splitting
     logo-embed.js        লোগো ডাউনলোড ও Excel-এ এমবেডের জন্য PNG রূপান্তর
     sync.js              Laravel Lead Manager থেকে read-only লিড সিঙ্ক
+    email.js             ইমেইল টেমপ্লেট, কনফিগ যাচাই ও Resend/Brevo/SendGrid/Lead Manager relay
     xlsx-export.js       ExcelJS দিয়ে স্টাইলড .xlsx ও CSV তৈরি
   icons/                 অ্যাপ আইকন (SVG + PNG 16/32/48/128)
 extension/               বিল্ড করা, লোড করার জন্য প্রস্তুত এক্সটেনশন

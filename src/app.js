@@ -27,6 +27,19 @@ import { prepareLogoImages } from './lib/logo-embed.js';
 import { suggestCategorySpelling } from './lib/spelling.js';
 import { fetchLocationSuggestions, mergeLocationSuggestions, searchLocalLocations } from './lib/locations.js';
 import { fetchServerLeads, normalizeServerUrl, SyncError } from './lib/sync.js';
+import {
+  DEFAULT_EMAIL_BODY,
+  DEFAULT_EMAIL_SUBJECT,
+  EMAIL_ENCRYPTIONS,
+  EMAIL_PROVIDERS,
+  PROVIDER_LABELS,
+  isValidEmail,
+  normalizeEmailAddress,
+  primaryEmail,
+  renderEmailTemplate,
+  sendEmail,
+  validateEmailConfig,
+} from './lib/email.js';
 
 const STORAGE_KEYS = {
   settings: 'maplead.settings.v1',
@@ -46,6 +59,19 @@ const DEFAULT_SETTINGS = {
   serverUrl: '',
   serverToken: '',
   pageSize: 25,
+  emailProvider: 'leadmanager',
+  emailFromName: '',
+  emailFromEmail: '',
+  emailReplyTo: '',
+  emailApiKey: '',
+  emailSmtpHost: '',
+  emailSmtpPort: 587,
+  emailSmtpEncryption: 'tls',
+  emailSmtpUsername: '',
+  emailSmtpPassword: '',
+  emailSubject: DEFAULT_EMAIL_SUBJECT,
+  emailBody: DEFAULT_EMAIL_BODY,
+  emailTestTo: '',
 };
 const PHASE_STEPS = {
   maps: ['Load listings', 'Read details', 'Enrich websites'],
@@ -60,6 +86,7 @@ const state = {
   settings: { ...DEFAULT_SETTINGS },
   filter: { text: '', quick: 'all' },
   selected: new Set(),
+  copiedLeadIds: new Set(),
   page: 1,
   currentFiltered: [],
   activeJob: null,
@@ -68,6 +95,8 @@ const state = {
   syncing: false,
   lastSyncAt: 0,
   syncError: '',
+  emailTestSending: false,
+  emailJob: null,
   selfTab: null,
   lastFocusToastAt: 0,
   saveTimer: null,
@@ -126,6 +155,11 @@ function setTheme(theme) {
 
 // ---------- Storage ----------
 
+function sanitizeEmailPort(value) {
+  const port = Number(value);
+  return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : 587;
+}
+
 function sanitizeSettings(raw) {
   const s = { ...DEFAULT_SETTINGS, ...(raw && typeof raw === 'object' ? raw : {}) };
   const source = s.source === 'places' ? 'places' : 'maps';
@@ -142,6 +176,40 @@ function sanitizeSettings(raw) {
     serverUrl: normalizeServerUrl(s.serverUrl || ''),
     serverToken: String(s.serverToken || '').slice(0, 220),
     pageSize: PAGE_SIZE_OPTIONS.includes(s.pageSize) ? s.pageSize : 25,
+    emailProvider: EMAIL_PROVIDERS.includes(s.emailProvider) ? s.emailProvider : 'leadmanager',
+    emailFromName: String(s.emailFromName || '').slice(0, 120),
+    emailFromEmail: String(s.emailFromEmail || '').slice(0, 254),
+    emailReplyTo: String(s.emailReplyTo || '').slice(0, 254),
+    emailApiKey: String(s.emailApiKey || '').slice(0, 500),
+    emailSmtpHost: String(s.emailSmtpHost || '').slice(0, 255),
+    emailSmtpPort: sanitizeEmailPort(s.emailSmtpPort),
+    emailSmtpEncryption: EMAIL_ENCRYPTIONS.includes(s.emailSmtpEncryption) ? s.emailSmtpEncryption : 'tls',
+    emailSmtpUsername: String(s.emailSmtpUsername || '').slice(0, 255),
+    emailSmtpPassword: String(s.emailSmtpPassword || '').slice(0, 500),
+    emailSubject: String(s.emailSubject ?? DEFAULT_EMAIL_SUBJECT).slice(0, 200),
+    emailBody: String(s.emailBody ?? DEFAULT_EMAIL_BODY).slice(0, 10000),
+    emailTestTo: String(s.emailTestTo || '').slice(0, 254),
+  };
+}
+
+function readEmailFormSettings() {
+  const providerEl = $('emailProvider');
+  const encryptionEl = $('emailSmtpEncryption');
+  const portEl = $('emailSmtpPort');
+  return {
+    emailProvider: EMAIL_PROVIDERS.includes(providerEl?.value) ? providerEl.value : 'leadmanager',
+    emailFromName: String($('emailFromName')?.value || '').trim().slice(0, 120),
+    emailFromEmail: String($('emailFromEmail')?.value || '').trim().slice(0, 254),
+    emailReplyTo: String($('emailReplyTo')?.value || '').trim().slice(0, 254),
+    emailApiKey: String($('emailApiKey')?.value || '').trim().slice(0, 500),
+    emailSmtpHost: String($('emailSmtpHost')?.value || '').trim().slice(0, 255),
+    emailSmtpPort: sanitizeEmailPort(portEl?.value),
+    emailSmtpEncryption: EMAIL_ENCRYPTIONS.includes(encryptionEl?.value) ? encryptionEl.value : 'tls',
+    emailSmtpUsername: String($('emailSmtpUsername')?.value || '').trim().slice(0, 255),
+    emailSmtpPassword: String($('emailSmtpPassword')?.value || '').slice(0, 500),
+    emailSubject: String($('emailSubject')?.value ?? '').slice(0, 200),
+    emailBody: String($('emailBody')?.value ?? '').slice(0, 10000),
+    emailTestTo: String($('emailTestTo')?.value || '').trim().slice(0, 254),
   };
 }
 
@@ -161,6 +229,7 @@ function readFormSettings() {
     serverUrl: $('serverUrl') ? $('serverUrl').value.trim() : '',
     serverToken: $('serverToken') ? $('serverToken').value.trim() : '',
     pageSize: readPageSize(),
+    ...readEmailFormSettings(),
   };
 }
 
@@ -188,11 +257,25 @@ function applySettingsToForm() {
   if ($('serverUrl')) $('serverUrl').value = s.serverUrl || '';
   if ($('serverToken')) $('serverToken').value = s.serverToken || '';
   if ($('pageSize')) $('pageSize').value = String(s.pageSize);
+  if ($('emailProvider')) $('emailProvider').value = s.emailProvider;
+  if ($('emailFromName')) $('emailFromName').value = s.emailFromName || '';
+  if ($('emailFromEmail')) $('emailFromEmail').value = s.emailFromEmail || '';
+  if ($('emailReplyTo')) $('emailReplyTo').value = s.emailReplyTo || '';
+  if ($('emailApiKey')) $('emailApiKey').value = s.emailApiKey || '';
+  if ($('emailSmtpHost')) $('emailSmtpHost').value = s.emailSmtpHost || '';
+  if ($('emailSmtpPort')) $('emailSmtpPort').value = String(s.emailSmtpPort);
+  if ($('emailSmtpEncryption')) $('emailSmtpEncryption').value = s.emailSmtpEncryption;
+  if ($('emailSmtpUsername')) $('emailSmtpUsername').value = s.emailSmtpUsername || '';
+  if ($('emailSmtpPassword')) $('emailSmtpPassword').value = s.emailSmtpPassword || '';
+  if ($('emailSubject')) $('emailSubject').value = s.emailSubject;
+  if ($('emailBody')) $('emailBody').value = s.emailBody;
+  if ($('emailTestTo')) $('emailTestTo').value = s.emailTestTo || '';
   updateSourceUi();
   updateClearButtons();
   updateMaxButtons();
   updateSpellSuggestion();
   updateSyncUi();
+  updateMailUi();
 }
 
 async function loadStoredState() {
@@ -595,6 +678,567 @@ async function syncFromServer({ silent = false } = {}) {
   }
 }
 
+// ---------- Email sending ----------
+
+const EMAIL_PROVIDER_INFO = {
+  leadmanager: {
+    hint: 'Sends through your Laravel Lead Manager server using the URL and sync token from the card above. Add your SMTP details below, or leave the SMTP host empty to use the server’s .env mail settings.',
+    apiLabel: '',
+    apiPlaceholder: '',
+    apiHint: '',
+  },
+  resend: {
+    hint: 'Sends directly from this browser through the Resend API. Create an API key at resend.com and use a sender address on a domain verified in Resend.',
+    apiLabel: 'Resend API key',
+    apiPlaceholder: 're_…',
+    apiHint: 'Create a key in Resend → API Keys. The sender email domain must be verified in Resend.',
+  },
+  brevo: {
+    hint: 'Sends directly from this browser through the Brevo API. Create an API key in Brevo and verify your sender email there.',
+    apiLabel: 'Brevo API key',
+    apiPlaceholder: 'xkeysib-…',
+    apiHint: 'Create a key in Brevo → SMTP & API → API keys. The sender email must be a verified sender in Brevo.',
+  },
+  sendgrid: {
+    hint: 'Sends directly from this browser through the SendGrid API. Create an API key with Mail Send permission and a verified sender email in SendGrid.',
+    apiLabel: 'SendGrid API key',
+    apiPlaceholder: 'SG.…',
+    apiHint: 'Create a key in SendGrid → Settings → API Keys with Mail Send access. The sender email must be a verified sender identity.',
+  },
+};
+
+function emailConfigFromSettings(settings = state.settings) {
+  return {
+    provider: settings.emailProvider || 'leadmanager',
+    fromName: settings.emailFromName || '',
+    fromEmail: settings.emailFromEmail || '',
+    replyTo: settings.emailReplyTo || '',
+    apiKey: settings.emailApiKey || '',
+    smtpHost: settings.emailSmtpHost || '',
+    smtpPort: settings.emailSmtpPort,
+    smtpEncryption: settings.emailSmtpEncryption || 'tls',
+    smtpUsername: settings.emailSmtpUsername || '',
+    smtpPassword: settings.emailSmtpPassword || '',
+    serverUrl: settings.serverUrl || '',
+    serverToken: settings.serverToken || '',
+  };
+}
+
+function setMailStatus(kind, text) {
+  const wrap = $('mailState');
+  const label = $('mailStateText');
+  if (!wrap || !label) return;
+  wrap.classList.remove('is-ok', 'is-error', 'is-busy');
+  if (kind === 'ok') wrap.classList.add('is-ok');
+  else if (kind === 'error') wrap.classList.add('is-error');
+  else if (kind === 'busy') wrap.classList.add('is-busy');
+  label.textContent = text;
+}
+
+function setSecretVisibility(inputId, btnId, visible, showLabel, hideLabel) {
+  const input = $(inputId);
+  const btn = $(btnId);
+  if (!input || !btn) return;
+  input.type = visible ? 'text' : 'password';
+  btn.setAttribute('aria-pressed', String(visible));
+  btn.setAttribute('aria-label', visible ? hideLabel : showLabel);
+  btn.innerHTML = icon(visible ? 'eye-off' : 'eye');
+}
+
+function updateMailUi() {
+  const providerEl = $('emailProvider');
+  if (!providerEl) return;
+  const provider = EMAIL_PROVIDERS.includes(providerEl.value) ? providerEl.value : 'leadmanager';
+  const usesServer = provider === 'leadmanager';
+  const info = EMAIL_PROVIDER_INFO[provider] || EMAIL_PROVIDER_INFO.leadmanager;
+
+  $('mailApiFields').hidden = usesServer;
+  $('mailSmtpFields').hidden = !usesServer;
+  $('emailProviderHint').textContent = info.hint;
+  $('emailApiKeyLabel').textContent = info.apiLabel || 'API key';
+  $('emailApiKey').placeholder = info.apiPlaceholder || 'Paste your API key';
+  $('emailApiKeyHint').textContent = info.apiHint || '';
+
+  const testBtn = $('emailTestBtn');
+  const testLabel = $('emailTestLabel');
+  if (testBtn) testBtn.disabled = state.emailTestSending;
+  if (testLabel) testLabel.textContent = state.emailTestSending ? 'Sending test…' : 'Send test';
+
+  if (state.emailTestSending) {
+    setMailStatus('busy', 'Sending test…');
+    return;
+  }
+
+  const s = state.settings;
+  const problem = validateEmailConfig(emailConfigFromSettings(s));
+  if (!problem) {
+    setMailStatus('ok', 'Ready to send');
+    return;
+  }
+  const started = Boolean(
+    s.emailFromEmail
+    || s.emailApiKey
+    || s.emailSmtpHost
+    || (usesServer && s.serverUrl)
+    || (s.emailReplyTo),
+  );
+  setMailStatus('off', started ? 'Needs setup' : 'Not set up');
+}
+
+async function sendTestEmail() {
+  if (state.emailTestSending) return;
+  const settings = readFormSettings();
+  state.settings = { ...state.settings, ...settings };
+  scheduleSaveSettings();
+  const config = emailConfigFromSettings(settings);
+  const problem = validateEmailConfig(config);
+  if (problem) {
+    updateMailUi();
+    showToast(problem, 'warn');
+    const focusTarget = !settings.emailFromEmail ? $('emailFromEmail') : $('emailProvider');
+    focusTarget?.focus?.();
+    return;
+  }
+  const to = normalizeEmailAddress($('emailTestTo')?.value);
+  if (!isValidEmail(to)) {
+    showToast('Enter a valid email address in “Send a test email” first.', 'warn');
+    $('emailTestTo')?.focus();
+    return;
+  }
+
+  const providerLabel = PROVIDER_LABELS[settings.emailProvider] || settings.emailProvider;
+  const senderLine = settings.emailFromName
+    ? `${settings.emailFromName} <${settings.emailFromEmail}>`
+    : settings.emailFromEmail;
+  state.emailTestSending = true;
+  updateMailUi();
+  try {
+    await sendEmail({
+      config,
+      toEmail: to,
+      toName: settings.emailFromName,
+      subject: `MapLead test email (${providerLabel})`,
+      text: [
+        'Hello,',
+        '',
+        'This is a test email from MapLead.',
+        `Sending method: ${providerLabel}`,
+        `Sender: ${senderLine}`,
+        '',
+        'If you received this message, your email settings are working.',
+      ].join('\n'),
+    });
+    showToast(`Test email sent to ${to}. Check the inbox (and spam folder).`, 'success');
+  } catch (error) {
+    showToast(`Test email failed: ${error?.message || 'unknown error'}`, 'error');
+  } finally {
+    state.emailTestSending = false;
+    updateMailUi();
+  }
+}
+
+function focusEmailSetupField() {
+  const s = state.settings;
+  const candidates = [];
+  if (s.emailProvider === 'leadmanager') {
+    if (!s.serverUrl) candidates.push('serverUrl');
+    if (!s.serverToken) candidates.push('serverToken');
+    if (!s.emailFromEmail) candidates.push('emailFromEmail');
+    if (!s.emailSmtpHost) candidates.push('emailSmtpHost');
+    else if (!s.emailSmtpUsername) candidates.push('emailSmtpUsername');
+    else if (!s.emailSmtpPassword) candidates.push('emailSmtpPassword');
+  } else {
+    if (!s.emailFromEmail) candidates.push('emailFromEmail');
+    if (!s.emailApiKey) candidates.push('emailApiKey');
+  }
+  const fallback = s.emailProvider === 'leadmanager' ? 'emailSmtpHost' : 'emailApiKey';
+  const el = $(candidates[0] || fallback);
+  if (!el) return;
+  const cardBody = el.closest('.card-body');
+  if (cardBody?.id === 'syncBody') setCardExpanded('syncCard', 'syncBody', 'syncToggle', true);
+  else if (cardBody?.id === 'mailBody') setCardExpanded('mailCard', 'mailBody', 'mailToggle', true);
+  el.focus();
+  try { el.select?.(); } catch { /* ignore */ }
+}
+
+function selectedEmailRecipients() {
+  const selectedLeads = state.leads.filter((lead) => state.selected.has(lead.id));
+  const recipients = [];
+  let skipped = 0;
+  for (const lead of selectedLeads) {
+    const email = primaryEmail(lead);
+    if (email) recipients.push({ lead, email, status: 'pending', error: '' });
+    else skipped += 1;
+  }
+  return { selectedLeads, recipients, skipped };
+}
+
+function emailStatusLabel(item) {
+  switch (item.status) {
+    case 'sending': return 'Sending…';
+    case 'success': return 'Sent';
+    case 'error': return 'Failed';
+    default: return state.emailJob?.finished ? 'Not sent' : 'Queued';
+  }
+}
+
+function updateEmailRecipient(index) {
+  const job = state.emailJob;
+  const item = job?.recipients?.[index];
+  if (!item) return;
+  const row = document.querySelector(`#composeRecipients .compose-recipient[data-index="${index}"]`);
+  if (!row) return;
+  const label = emailStatusLabel(item);
+  row.dataset.status = item.status;
+  const status = row.querySelector('.compose-status');
+  if (status) {
+    status.dataset.status = item.status;
+    status.textContent = label;
+    status.title = item.error || '';
+  }
+  const textWrap = row.querySelector('.compose-recipient-text');
+  if (!textWrap) return;
+  let err = textWrap.querySelector('.compose-recipient-error');
+  if (item.status === 'error' && item.error) {
+    if (!err) {
+      err = document.createElement('span');
+      err.className = 'compose-recipient-error';
+      textWrap.appendChild(err);
+    }
+    err.textContent = item.error;
+  } else if (err) {
+    err.remove();
+  }
+  if (item.status === 'sending') {
+    try { row.scrollIntoView?.({ block: 'nearest' }); } catch { /* ignore */ }
+  }
+}
+
+function updateAllEmailRecipientRows() {
+  const job = state.emailJob;
+  if (!job) return;
+  job.recipients.forEach((_, index) => updateEmailRecipient(index));
+}
+
+function renderEmailRecipients() {
+  const list = $('composeRecipients');
+  const job = state.emailJob;
+  if (!list || !job) return;
+  list.innerHTML = job.recipients.map((item, index) => `
+    <div class="compose-recipient" data-index="${index}" data-status="${escapeHtml(item.status)}">
+      <div class="compose-recipient-text">
+        <span class="compose-recipient-name">${escapeHtml(cleanText(item.lead.name) || item.email)}</span>
+        <span class="compose-recipient-email">${escapeHtml(item.email)}</span>
+      </div>
+      <span class="compose-status" data-status="${escapeHtml(item.status)}">${escapeHtml(emailStatusLabel(item))}</span>
+    </div>`).join('');
+}
+
+function updateEmailComposeUi() {
+  const job = state.emailJob;
+  if (!job) return;
+  const sendBtn = $('composeSendBtn');
+  const cancelBtn = $('composeCancelBtn');
+  const subjectInput = $('composeSubject');
+  const bodyInput = $('composeBody');
+  const sending = Boolean(job.sending);
+
+  subjectInput.disabled = sending;
+  bodyInput.disabled = sending;
+
+  const successCount = job.recipients.filter((r) => r.status === 'success').length;
+  const errorCount = job.recipients.filter((r) => r.status === 'error').length;
+  const pendingCount = job.recipients.filter((r) => r.status === 'pending').length;
+  const doneCount = successCount + errorCount;
+  const total = job.recipients.length;
+  const retryableCount = errorCount + pendingCount;
+
+  if (job.started) {
+    $('composeProgress').hidden = false;
+    const percent = total ? Math.round((doneCount / total) * 100) : 0;
+    $('composeProgressFill').style.width = `${percent}%`;
+    $('composeProgressCounts').textContent = `${fmt(doneCount)} / ${fmt(total)}`;
+    if (sending) {
+      const active = job.recipients.find((r) => r.status === 'sending');
+      const activeName = active ? (cleanText(active.lead.name) || active.email) : '';
+      $('composeProgressText').textContent = job.cancelled
+        ? 'Stopping after the current email…'
+        : activeName
+          ? `Sending to ${activeName}…`
+          : 'Sending emails…';
+    } else if (job.cancelled) {
+      const bits = [`${fmt(successCount)} of ${fmt(total)} sent`];
+      if (errorCount) bits.push(`${fmt(errorCount)} failed`);
+      if (pendingCount) bits.push(`${fmt(pendingCount)} not sent`);
+      $('composeProgressText').textContent = `Stopped — ${bits.join(', ')}.`;
+    } else if (errorCount) {
+      $('composeProgressText').textContent = `${fmt(successCount)} sent, ${fmt(errorCount)} failed.`;
+    } else {
+      $('composeProgressText').textContent = `All ${fmt(successCount)} email${successCount === 1 ? '' : 's'} sent.`;
+    }
+  } else {
+    $('composeProgress').hidden = true;
+  }
+
+  if (sending) {
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span id="composeSendLabel">Sending…</span>`;
+  } else if (job.finished) {
+    if (retryableCount > 0) {
+      const label = errorCount > 0 && pendingCount > 0
+        ? `Retry unsent (${fmt(retryableCount)})`
+        : errorCount > 0
+          ? `Retry failed (${fmt(errorCount)})`
+          : `Send remaining (${fmt(pendingCount)})`;
+      sendBtn.disabled = Boolean(job.configProblem);
+      sendBtn.innerHTML = `${icon('send')}<span id="composeSendLabel">${escapeHtml(label)}</span>`;
+    } else {
+      sendBtn.disabled = false;
+      sendBtn.innerHTML = `${icon('check')}<span id="composeSendLabel">Done</span>`;
+    }
+  } else {
+    sendBtn.disabled = Boolean(job.configProblem);
+    sendBtn.innerHTML = `${icon('send')}<span id="composeSendLabel">Send emails</span>`;
+  }
+
+  if (sending) {
+    cancelBtn.textContent = job.cancelled ? 'Stopping…' : 'Stop sending';
+    cancelBtn.disabled = Boolean(job.cancelled);
+  } else {
+    cancelBtn.textContent = job.started ? 'Close' : 'Cancel';
+    cancelBtn.disabled = false;
+  }
+}
+
+function openEmailComposer() {
+  if (state.activeJob || state.exporting || state.emailJob?.sending) return;
+  const settings = readFormSettings();
+  state.settings = { ...state.settings, ...settings };
+  scheduleSaveSettings();
+
+  const { selectedLeads, recipients, skipped } = selectedEmailRecipients();
+  if (!selectedLeads.length) {
+    showToast('Tick leads in Results first, then click Send email.', 'warn');
+    return;
+  }
+  if (!recipients.length) {
+    showToast('None of the selected leads has an email address. Select leads with email or enrich their websites first.', 'warn');
+    return;
+  }
+
+  const config = emailConfigFromSettings(settings);
+  const problem = validateEmailConfig(config);
+  state.emailJob = {
+    recipients,
+    skipped,
+    configProblem: problem,
+    sending: false,
+    cancelled: false,
+    finished: false,
+    started: false,
+    total: recipients.length,
+  };
+
+  $('composeSubject').value = settings.emailSubject || '';
+  $('composeBody').value = settings.emailBody || '';
+  $('composeFrom').textContent = settings.emailFromName
+    ? `${settings.emailFromName} <${settings.emailFromEmail}>`
+    : (settings.emailFromEmail || '—');
+  $('composeProvider').textContent = PROVIDER_LABELS[settings.emailProvider] || settings.emailProvider;
+  $('emailSetupWarning').hidden = !problem;
+  $('emailSetupWarningText').textContent = problem || '';
+  $('composeRecipientCount').textContent = fmt(recipients.length);
+  const sideHint = $('composeSideHint');
+  if (sideHint) {
+    sideHint.textContent = skipped > 0
+      ? `${fmt(skipped)} selected lead${skipped === 1 ? '' : 's'} without an email address will be skipped. One separate email is sent to each remaining lead.`
+      : 'One separate email is sent to each checked lead using its primary email address.';
+  }
+  renderEmailRecipients();
+  $('composeProgress').hidden = true;
+  $('composeProgressFill').style.width = '0%';
+  $('composeProgressText').textContent = '';
+  $('composeProgressCounts').textContent = '';
+  updateEmailComposeUi();
+
+  const dialog = $('emailDialog');
+  if (dialog && !dialog.open) dialog.showModal();
+  $('composeSubject').focus();
+}
+
+function closeEmailDialog() {
+  const dialog = $('emailDialog');
+  if (!dialog) return;
+  if (state.emailJob?.sending) {
+    requestStopEmailSend();
+    return;
+  }
+  if (dialog.open) dialog.close();
+  else {
+    state.emailJob = null;
+    updateSelectionUi();
+  }
+}
+
+function requestStopEmailSend() {
+  const job = state.emailJob;
+  if (!job || !job.sending) return;
+  job.cancelled = true;
+  updateEmailComposeUi();
+}
+
+function setCardExpanded(cardId, bodyId, toggleId, expanded) {
+  const card = $(cardId);
+  const body = $(bodyId);
+  const toggle = $(toggleId);
+  if (!card || !body || !toggle) return;
+  body.hidden = !expanded;
+  card.classList.toggle('is-collapsed', !expanded);
+  toggle.setAttribute('aria-expanded', String(expanded));
+  const label = toggle.querySelector('.card-toggle-label');
+  if (label) label.textContent = expanded ? 'Close' : 'Open';
+}
+
+function toggleCard(cardId, bodyId, toggleId) {
+  const body = $(bodyId);
+  if (!body) return;
+  setCardExpanded(cardId, bodyId, toggleId, body.hidden);
+}
+
+function openEmailSettingsFromDialog() {
+  if (state.emailJob?.sending) return;
+  const dialog = $('emailDialog');
+  if (dialog?.open) dialog.close();
+  setCardExpanded('mailCard', 'mailBody', 'mailToggle', true);
+  $('mailCard')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => focusEmailSetupField(), 150);
+}
+
+async function startEmailSend() {
+  const job = state.emailJob;
+  if (!job || job.sending) return;
+
+  const settings = readFormSettings();
+  state.settings = { ...state.settings, ...settings };
+  scheduleSaveSettings();
+
+  const config = emailConfigFromSettings(settings);
+  const problem = validateEmailConfig(config);
+  if (problem) {
+    job.configProblem = problem;
+    $('emailSetupWarning').hidden = false;
+    $('emailSetupWarningText').textContent = problem;
+    updateEmailComposeUi();
+    showToast(problem, 'warn');
+    return;
+  }
+  job.configProblem = '';
+  $('emailSetupWarning').hidden = true;
+
+  const subjectTemplate = $('composeSubject').value;
+  const bodyTemplate = $('composeBody').value;
+  if (!subjectTemplate.trim()) {
+    showToast('Enter an email subject.', 'warn');
+    $('composeSubject').focus();
+    return;
+  }
+  if (!bodyTemplate.trim()) {
+    showToast('Write a message before sending.', 'warn');
+    $('composeBody').focus();
+    return;
+  }
+
+  job.sending = true;
+  job.cancelled = false;
+  job.finished = false;
+  job.started = true;
+  for (const item of job.recipients) {
+    if (item.status === 'error' || item.status === 'pending') {
+      item.status = 'pending';
+      item.error = '';
+    }
+  }
+  renderEmailRecipients();
+  updateEmailComposeUi();
+  updateSelectionUi();
+
+  let sentNow = 0;
+  let failedNow = 0;
+  try {
+    for (let index = 0; index < job.recipients.length; index += 1) {
+      const item = job.recipients[index];
+      if (item.status !== 'pending') continue;
+      if (job.cancelled) break;
+
+      item.status = 'sending';
+      updateEmailRecipient(index);
+      updateEmailComposeUi();
+
+      const subject = renderEmailTemplate(subjectTemplate, item.lead).replace(/[\r\n]+/g, ' ').trim();
+      const text = renderEmailTemplate(bodyTemplate, item.lead);
+      try {
+        await sendEmail({
+          config,
+          toEmail: item.email,
+          toName: cleanText(item.lead.name || ''),
+          subject,
+          text,
+        });
+        item.status = 'success';
+        item.error = '';
+        sentNow += 1;
+      } catch (error) {
+        item.status = 'error';
+        item.error = error?.message || 'Could not send this email.';
+        failedNow += 1;
+      }
+
+      updateEmailRecipient(index);
+      updateEmailComposeUi();
+      if (job.cancelled) break;
+      const hasMorePending = job.recipients.slice(index + 1).some((r) => r.status === 'pending');
+      if (hasMorePending) await sleep(250);
+    }
+  } finally {
+    job.sending = false;
+    job.finished = true;
+    updateAllEmailRecipientRows();
+    updateEmailComposeUi();
+    updateSelectionUi();
+
+    const successTotal = job.recipients.filter((r) => r.status === 'success').length;
+    const errorTotal = job.recipients.filter((r) => r.status === 'error').length;
+    const pendingTotal = job.recipients.filter((r) => r.status === 'pending').length;
+    if (job.cancelled) {
+      const parts = [];
+      if (sentNow) parts.push(`${fmt(sentNow)} sent`);
+      if (failedNow) parts.push(`${fmt(failedNow)} failed`);
+      if (pendingTotal) parts.push(`${fmt(pendingTotal)} not sent`);
+      showToast(`Stopped. ${parts.join(', ') || 'No emails sent'}.`, 'warn');
+    } else if (errorTotal > 0) {
+      showToast(
+        `Email sending finished: ${fmt(successTotal)} sent, ${fmt(errorTotal)} failed. Check the recipient list for details.`,
+        successTotal === 0 ? 'error' : 'warn',
+      );
+    } else if (sentNow > 0) {
+      showToast(`Sent ${fmt(sentNow)} email${sentNow === 1 ? '' : 's'} successfully.`, 'success');
+    }
+  }
+}
+
+function handleComposeSendClick() {
+  const job = state.emailJob;
+  if (!job || job.sending) return;
+  if (job.finished) {
+    const retryable = job.recipients.filter((r) => r.status === 'error' || r.status === 'pending').length;
+    if (retryable === 0) {
+      closeEmailDialog();
+      return;
+    }
+  }
+  startEmailSend();
+}
+
 function validateForm() {
   clearAllErrors();
   const settings = readFormSettings();
@@ -689,6 +1333,34 @@ function showToast(message, type = 'info') {
     div.classList.add('out');
     setTimeout(() => div.remove(), 260);
   }, 4800);
+}
+
+async function copyTextToClipboard(text) {
+  const value = String(text ?? '');
+  if (!value) throw new Error('Nothing to copy');
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(value);
+      return;
+    } catch {
+      /* fall through to the legacy copy path */
+    }
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = value;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'fixed';
+  textarea.style.opacity = '0';
+  textarea.style.pointerEvents = 'none';
+  document.body.appendChild(textarea);
+  textarea.select();
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } finally {
+    textarea.remove();
+  }
+  if (!copied) throw new Error('Copy failed');
 }
 
 function openConfirmClear() {
@@ -1605,6 +2277,7 @@ function hashCode(text) {
 
 function renderLeadRow(lead, busy) {
   const selected = state.selected.has(lead.id);
+  const copied = state.copiedLeadIds.has(lead.id);
   const site = normalizeWebsiteUrl(lead.website);
   const logoUrl = lead.logoUrl && isHttpUrl(lead.logoUrl) ? lead.logoUrl : '';
   const initial = escapeHtml((cleanText(lead.name)[0] || '?').toUpperCase());
@@ -1616,6 +2289,9 @@ function renderLeadRow(lead, busy) {
   const name = cleanText(lead.name) || 'Unnamed business';
   const category = cleanText(lead.category);
   const phone = cleanText(lead.phone);
+  const phoneHtml = phone
+    ? `<div class="phone-cell"><span class="phone-text" title="${escapeHtml(phone)}">${escapeHtml(phone)}</span><button type="button" class="phone-copy" data-action="copy-phone" data-phone="${escapeHtml(phone)}" title="Copy phone number" aria-label="Copy phone number ${escapeHtml(phone)}">${icon('copy')}</button></div>`
+    : '<span class="missing">—</span>';
   const emails = (lead.emails || []).filter(Boolean);
   const emailHtml = emails.length
     ? `<a class="email-main" href="mailto:${escapeHtml(emails[0])}" title="${escapeHtml(emails.join(', '))}">${escapeHtml(emails[0])}</a>${emails.length > 1 ? `<span class="email-more" title="${escapeHtml(emails.slice(1).join(', '))}">+${emails.length - 1} more</span>` : ''}`
@@ -1634,10 +2310,11 @@ function renderLeadRow(lead, busy) {
   const mapsUrl = isHttpUrl(lead.googleMapsUrl) ? lead.googleMapsUrl : '';
   const actionsHtml = `${mapsUrl ? `<a class="row-link${busy ? ' is-disabled' : ''}" href="${escapeHtml(mapsUrl)}" target="_blank" rel="noopener noreferrer" title="Open in Google Maps" aria-label="Open ${escapeHtml(name)} in Google Maps">${icon('pin')}</a>` : ''}<button type="button" class="row-remove" data-action="remove" data-id="${escapeHtml(lead.id)}" title="Remove lead" aria-label="Remove ${escapeHtml(name)}"${busy ? ' disabled' : ''}>${icon('trash')}</button>`;
 
-  return `<tr data-id="${escapeHtml(lead.id)}"${selected ? ' class="is-selected"' : ''}>
+  const rowClasses = [selected ? 'is-selected' : '', copied ? 'is-copied' : ''].filter(Boolean).join(' ');
+  return `<tr data-id="${escapeHtml(lead.id)}"${rowClasses ? ` class="${rowClasses}"` : ''}>
     <td class="col-check"><input type="checkbox" class="row-check" data-id="${escapeHtml(lead.id)}" aria-label="Select ${escapeHtml(name)}"${selected ? ' checked' : ''}></td>
     <td><div class="company-cell">${logoHtml}<div class="company-info"><span class="company-name" title="${escapeHtml(name)}">${escapeHtml(name)}</span><span class="company-cat" title="${escapeHtml(category)}">${escapeHtml(category || 'Business')}</span></div></div></td>
-    <td>${phone ? `<span class="phone-text" title="${escapeHtml(phone)}">${escapeHtml(phone)}</span>` : '<span class="missing">—</span>'}</td>
+    <td>${phoneHtml}</td>
     <td>${emailHtml}</td>
     <td>${websiteHtml}</td>
     <td>${addressHtml}</td>
@@ -1717,6 +2394,7 @@ function renderResults() {
 
 function updateSelectionUi() {
   const busy = Boolean(state.activeJob);
+  const emailSending = Boolean(state.emailJob?.sending);
   const filtered = state.currentFiltered || [];
   // Drop selections for leads that no longer exist.
   const existingIds = new Set(state.leads.map((lead) => lead.id));
@@ -1725,7 +2403,7 @@ function updateSelectionUi() {
   }
   const selectedCount = state.selected.size;
   const exportableCount = selectedCount > 0 ? selectedCount : filtered.length;
-  const canExport = !busy && !state.exporting && exportableCount > 0;
+  const canExport = !busy && !state.exporting && !emailSending && exportableCount > 0;
 
   const xlsxBtn = $('exportXlsxBtn');
   const csvBtn = $('exportCsvBtn');
@@ -1739,8 +2417,29 @@ function updateSelectionUi() {
   csvBtn.title = state.exporting ? 'Please wait for the current export' : `Export ${scope} to CSV`;
   $('exportStatus').hidden = !state.exporting;
 
+  const emailBtn = $('emailSelectedBtn');
+  if (emailBtn) {
+    const hasLeads = state.leads.length > 0;
+    const selectedLeads = state.leads.filter((lead) => state.selected.has(lead.id));
+    const recipientCount = selectedLeads.filter((lead) => primaryEmail(lead)).length;
+    emailBtn.hidden = !hasLeads;
+    emailBtn.disabled = busy || state.exporting || emailSending || selectedCount === 0;
+    emailBtn.title = selectedCount === 0
+      ? 'Tick one or more leads in the table, then send them an email'
+      : recipientCount === 0
+        ? 'The selected leads have no email address — enrich their websites or pick leads with email'
+        : `Email ${fmt(recipientCount)} selected lead${recipientCount === 1 ? '' : 's'}`;
+    const emailCount = $('emailSelectedCount');
+    if (emailCount) {
+      emailCount.hidden = recipientCount === 0;
+      emailCount.textContent = fmt(recipientCount);
+    }
+    const emailLabel = $('emailSelectedLabel');
+    if (emailLabel) emailLabel.textContent = emailSending ? 'Sending…' : 'Send email';
+  }
+
   $('selectionInfo').innerHTML = selectedCount > 0 ? `<b>${fmt(selectedCount)}</b> selected` : 'No rows selected';
-  $('clearBtn').disabled = busy;
+  $('clearBtn').disabled = busy || emailSending;
 
   // Select-all checkbox for the current page.
   const pageIds = [...document.querySelectorAll('#leadsBody .row-check')].map((el) => el.dataset.id);
@@ -1771,6 +2470,7 @@ function removeLead(id) {
   }
   state.leads = state.leads.filter((l) => l.id !== id);
   state.selected.delete(id);
+  state.copiedLeadIds.delete(id);
   state.lastResult = null;
   syncBusyState();
   saveLeadsNow().catch(() => {});
@@ -1785,6 +2485,7 @@ async function clearAllLeads() {
   }
   state.leads = [];
   state.selected.clear();
+  state.copiedLeadIds.clear();
   state.lastResult = null;
   state.currentFiltered = [];
   state.filter = { text: '', quick: 'all' };
@@ -2033,6 +2734,10 @@ function bindEvents() {
     });
   });
 
+  // Collapsible setup cards
+  $('syncToggle')?.addEventListener('click', () => toggleCard('syncCard', 'syncBody', 'syncToggle'));
+  $('mailToggle')?.addEventListener('click', () => toggleCard('mailCard', 'mailBody', 'mailToggle'));
+
   // Laravel Lead Manager sync card
   ['serverUrl', 'serverToken'].forEach((id) => {
     $(id).addEventListener('input', () => {
@@ -2044,6 +2749,7 @@ function bindEvents() {
       state.settings = { ...state.settings, ...readFormSettings() };
       scheduleSaveSettings();
       updateSyncUi();
+      updateMailUi();
     });
   });
   $('serverUrl').addEventListener('blur', () => {
@@ -2052,11 +2758,45 @@ function bindEvents() {
     state.settings = { ...state.settings, ...readFormSettings() };
     scheduleSaveSettings();
     updateSyncUi();
+    updateMailUi();
   });
   $('toggleServerToken').addEventListener('click', () => {
     setServerTokenVisibility($('serverToken').type === 'password');
   });
   $('syncNowBtn').addEventListener('click', () => syncFromServer());
+
+  // Email settings card
+  [
+    'emailProvider',
+    'emailFromName',
+    'emailFromEmail',
+    'emailReplyTo',
+    'emailApiKey',
+    'emailSmtpHost',
+    'emailSmtpPort',
+    'emailSmtpEncryption',
+    'emailSmtpUsername',
+    'emailSmtpPassword',
+    'emailSubject',
+    'emailBody',
+    'emailTestTo',
+  ].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
+    el.addEventListener(eventName, () => {
+      state.settings = { ...state.settings, ...readFormSettings() };
+      scheduleSaveSettings();
+      updateMailUi();
+    });
+  });
+  $('toggleEmailApiKey').addEventListener('click', () => {
+    setSecretVisibility('emailApiKey', 'toggleEmailApiKey', $('emailApiKey').type === 'password', 'Show API key', 'Hide API key');
+  });
+  $('toggleEmailSmtpPassword').addEventListener('click', () => {
+    setSecretVisibility('emailSmtpPassword', 'toggleEmailSmtpPassword', $('emailSmtpPassword').type === 'password', 'Show SMTP password', 'Hide SMTP password');
+  });
+  $('emailTestBtn').addEventListener('click', sendTestEmail);
 
   // Theme toggle
   syncThemeToggle();
@@ -2139,6 +2879,20 @@ function bindEvents() {
   });
 
   $('leadsBody').addEventListener('click', (event) => {
+    const copyBtn = event.target.closest('button[data-action="copy-phone"]');
+    if (copyBtn) {
+      const phone = copyBtn.dataset.phone || '';
+      const row = copyBtn.closest('tr');
+      copyTextToClipboard(phone)
+        .then(() => {
+          const id = row?.dataset.id;
+          if (id) state.copiedLeadIds.add(id);
+          row?.classList.add('is-copied');
+          showToast(`Copied phone number: ${phone}`, 'success');
+        })
+        .catch(() => showToast('Could not copy the phone number.', 'error'));
+      return;
+    }
     const btn = event.target.closest('button[data-action="remove"]');
     if (!btn || btn.disabled) return;
     removeLead(btn.dataset.id);
@@ -2154,7 +2908,29 @@ function bindEvents() {
 
   $('exportXlsxBtn').addEventListener('click', handleExportXlsx);
   $('exportCsvBtn').addEventListener('click', handleExportCsv);
+  $('emailSelectedBtn').addEventListener('click', openEmailComposer);
   $('clearBtn').addEventListener('click', openConfirmClear);
+
+  // Email compose dialog
+  $('composeSendBtn').addEventListener('click', handleComposeSendClick);
+  $('composeCancelBtn').addEventListener('click', closeEmailDialog);
+  $('emailDialogClose').addEventListener('click', closeEmailDialog);
+  $('emailOpenSettingsBtn').addEventListener('click', openEmailSettingsFromDialog);
+  $('emailDialog').addEventListener('click', (event) => {
+    if (event.target !== $('emailDialog')) return;
+    if (state.emailJob?.sending) return;
+    closeEmailDialog();
+  });
+  $('emailDialog').addEventListener('cancel', (event) => {
+    if (state.emailJob?.sending) {
+      event.preventDefault();
+      requestStopEmailSend();
+    }
+  });
+  $('emailDialog').addEventListener('close', () => {
+    state.emailJob = null;
+    updateSelectionUi();
+  });
 
   // Dialogs
   $('helpBtn').addEventListener('click', () => $('helpDialog').showModal());

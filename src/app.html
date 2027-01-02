@@ -45,6 +45,8 @@
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L11 4.93M14 11a5 5 0 0 0-7.07 0L4.81 13.12a5 5 0 0 0 7.07 7.07L13 19.07"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m21 3-9.5 9.5M21 3l-6.5 18-3-8.5L3 9.5 21 3Z"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
   </svg>
 
   <div class="page-bg" aria-hidden="true">
@@ -239,37 +241,182 @@
       </form>
     </section>
 
-    <section class="sync-card" id="syncCard" aria-labelledby="syncTitle">
+    <section class="sync-card is-collapsed" id="syncCard" aria-labelledby="syncTitle">
       <div class="sync-head">
         <div>
           <div class="section-kicker">Laravel Lead Manager</div>
           <h2 id="syncTitle">Show all leads together</h2>
           <p class="sync-sub">Leads imported or managed in your Lead Manager app are loaded into this Results list and merged with the leads collected in this browser.</p>
         </div>
-        <span class="sync-state" id="syncState"><i></i><span id="syncStateText">Not connected</span></span>
+        <div class="card-head-side">
+          <span class="sync-state" id="syncState"><i></i><span id="syncStateText">Not connected</span></span>
+          <button type="button" class="card-toggle" id="syncToggle" aria-expanded="false" aria-controls="syncBody">
+            <span class="card-toggle-label">Open</span>
+            <svg class="icon card-toggle-chevron"><use href="#i-chevron-down"/></svg>
+          </button>
+        </div>
       </div>
-      <div class="sync-grid">
+      <div class="card-body" id="syncBody" hidden>
+        <div class="sync-grid">
+          <div class="field">
+            <label for="serverUrl">Lead Manager URL</label>
+            <div class="input-wrap">
+              <svg class="icon input-icon"><use href="#i-link"/></svg>
+              <input id="serverUrl" type="url" autocomplete="off" spellcheck="false" placeholder="http://localhost:8000">
+            </div>
+          </div>
+          <div class="field">
+            <label for="serverToken">Sync token</label>
+            <div class="input-wrap">
+              <svg class="icon input-icon"><use href="#i-key"/></svg>
+              <input id="serverToken" type="password" autocomplete="off" spellcheck="false" placeholder="Token from Extension Sync page">
+              <button type="button" class="input-clear" id="toggleServerToken" aria-label="Show sync token" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+            </div>
+          </div>
+          <div class="sync-actions">
+            <button type="button" class="btn primary small" id="syncNowBtn"><svg class="icon"><use href="#i-sync"/></svg> <span id="syncBtnText">Sync leads</span></button>
+          </div>
+        </div>
+        <div class="field-error sync-error" id="syncError" role="alert" hidden></div>
+        <div class="field-hint sync-hint">In your Lead Manager app open <b>Extension Sync</b> and copy the URL and token. Sync is read-only: nothing is sent from here, and removing a synced lead in the browser only hides it locally until the next sync.</div>
+      </div>
+    </section>
+
+    <section class="mail-card is-collapsed" id="mailCard" aria-labelledby="mailTitle">
+      <div class="mail-head">
+        <div>
+          <div class="section-kicker">Email outreach</div>
+          <h2 id="mailTitle">Set up email sending</h2>
+          <p class="mail-sub">Connect your email account here. After that, tick leads in <b>Results</b> and press <b>Send email</b> to send a personalised message to each business.</p>
+        </div>
+        <div class="card-head-side">
+          <span class="sync-state mail-state" id="mailState"><i></i><span id="mailStateText">Not set up</span></span>
+          <button type="button" class="card-toggle" id="mailToggle" aria-expanded="false" aria-controls="mailBody">
+            <span class="card-toggle-label">Open</span>
+            <svg class="icon card-toggle-chevron"><use href="#i-chevron-down"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="card-body" id="mailBody" hidden>
+      <div class="mail-grid mail-grid-top">
         <div class="field">
-          <label for="serverUrl">Lead Manager URL</label>
+          <label for="emailProvider">Sending method</label>
           <div class="input-wrap">
-            <svg class="icon input-icon"><use href="#i-link"/></svg>
-            <input id="serverUrl" type="url" autocomplete="off" spellcheck="false" placeholder="http://localhost:8000">
+            <svg class="icon input-icon"><use href="#i-mail"/></svg>
+            <select id="emailProvider" aria-describedby="emailProviderHint">
+              <option value="leadmanager">SMTP via Lead Manager (Gmail, Outlook, cPanel…)</option>
+              <option value="resend">Resend API (direct, no server)</option>
+              <option value="brevo">Brevo API (direct, no server)</option>
+              <option value="sendgrid">SendGrid API (direct, no server)</option>
+            </select>
+          </div>
+          <div class="field-hint" id="emailProviderHint"></div>
+        </div>
+        <div class="field">
+          <label for="emailFromName">Sender name</label>
+          <div class="input-wrap">
+            <input id="emailFromName" type="text" maxlength="120" autocomplete="off" placeholder="Your name or business">
           </div>
         </div>
         <div class="field">
-          <label for="serverToken">Sync token</label>
+          <label for="emailFromEmail">Sender email (From)</label>
+          <div class="input-wrap">
+            <input id="emailFromEmail" type="email" maxlength="254" autocomplete="off" spellcheck="false" placeholder="you@gmail.com">
+          </div>
+        </div>
+        <div class="field">
+          <label for="emailReplyTo">Reply-to email (optional)</label>
+          <div class="input-wrap">
+            <input id="emailReplyTo" type="email" maxlength="254" autocomplete="off" spellcheck="false" placeholder="Leave empty to use the sender email">
+          </div>
+        </div>
+      </div>
+
+      <div class="mail-provider-block" id="mailApiFields" hidden>
+        <div class="field">
+          <label for="emailApiKey" id="emailApiKeyLabel">API key</label>
           <div class="input-wrap">
             <svg class="icon input-icon"><use href="#i-key"/></svg>
-            <input id="serverToken" type="password" autocomplete="off" spellcheck="false" placeholder="Token from Extension Sync page">
-            <button type="button" class="input-clear" id="toggleServerToken" aria-label="Show sync token" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+            <input id="emailApiKey" type="password" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Paste your API key" aria-describedby="emailApiKeyHint">
+            <button type="button" class="input-clear" id="toggleEmailApiKey" aria-label="Show API key" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
           </div>
-        </div>
-        <div class="sync-actions">
-          <button type="button" class="btn primary small" id="syncNowBtn"><svg class="icon"><use href="#i-sync"/></svg> <span id="syncBtnText">Sync leads</span></button>
+          <div class="field-hint" id="emailApiKeyHint"></div>
         </div>
       </div>
-      <div class="field-error sync-error" id="syncError" role="alert" hidden></div>
-      <div class="field-hint sync-hint">In your Lead Manager app open <b>Extension Sync</b> and copy the URL and token. Sync is read-only: nothing is sent from here, and removing a synced lead in the browser only hides it locally until the next sync.</div>
+
+      <div class="mail-provider-block" id="mailSmtpFields">
+        <div class="mail-smtp-head">
+          <div class="block-label">SMTP server</div>
+          <div class="field-hint">Gmail example: host <b>smtp.gmail.com</b>, port <b>587</b>, security <b>TLS</b>, username your Gmail address, password a Google <b>App password</b>. Leave host empty to use the Lead Manager server's own <code>.env</code> mail settings.</div>
+        </div>
+        <div class="mail-grid mail-grid-smtp">
+          <div class="field">
+            <label for="emailSmtpHost">SMTP host</label>
+            <div class="input-wrap">
+              <input id="emailSmtpHost" type="text" maxlength="255" autocomplete="off" spellcheck="false" placeholder="smtp.gmail.com">
+            </div>
+          </div>
+          <div class="field">
+            <label for="emailSmtpPort">Port</label>
+            <div class="input-wrap">
+              <input id="emailSmtpPort" type="number" min="1" max="65535" step="1" inputmode="numeric" value="587">
+            </div>
+          </div>
+          <div class="field">
+            <label for="emailSmtpEncryption">Security</label>
+            <div class="input-wrap">
+              <select id="emailSmtpEncryption">
+                <option value="tls">TLS (STARTTLS · usually 587)</option>
+                <option value="ssl">SSL (usually 465)</option>
+                <option value="none">None (usually 25)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="emailSmtpUsername">SMTP username</label>
+            <div class="input-wrap">
+              <input id="emailSmtpUsername" type="text" maxlength="255" autocomplete="off" spellcheck="false" placeholder="you@gmail.com">
+            </div>
+          </div>
+          <div class="field">
+            <label for="emailSmtpPassword">SMTP password / app password</label>
+            <div class="input-wrap">
+              <input id="emailSmtpPassword" type="password" maxlength="500" autocomplete="off" spellcheck="false" placeholder="App password">
+              <button type="button" class="input-clear" id="toggleEmailSmtpPassword" aria-label="Show SMTP password" aria-pressed="false"><svg class="icon"><use href="#i-eye"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mail-template">
+        <div class="field">
+          <label for="emailSubject">Default subject</label>
+          <div class="input-wrap">
+            <svg class="icon input-icon"><use href="#i-mail"/></svg>
+            <input id="emailSubject" type="text" maxlength="200" autocomplete="off" placeholder="Quick question for {name}">
+          </div>
+        </div>
+        <div class="field">
+          <label for="emailBody">Default message</label>
+          <textarea id="emailBody" class="mail-body-input" rows="6" maxlength="10000" spellcheck="true" aria-describedby="emailPlaceholderHint"></textarea>
+          <div class="field-hint" id="emailPlaceholderHint">Placeholders you can use: <code>{name}</code> (business name), <code>{category}</code>, <code>{website}</code>, <code>{phone}</code>, <code>{address}</code>, <code>{email}</code>. Each lead gets its own filled-in copy.</div>
+        </div>
+      </div>
+
+      <div class="mail-test-row">
+        <div class="field">
+          <label for="emailTestTo">Send a test email</label>
+          <div class="mail-test-controls">
+            <div class="input-wrap">
+              <input id="emailTestTo" type="email" maxlength="254" autocomplete="off" spellcheck="false" placeholder="you@example.com">
+            </div>
+            <button type="button" class="btn outline small" id="emailTestBtn"><svg class="icon"><use href="#i-send"/></svg> <span id="emailTestLabel">Send test</span></button>
+          </div>
+          <div class="field-hint">Uses the settings above to send one test email. Settings save automatically.</div>
+        </div>
+      </div>
+      </div>
     </section>
 
     <section class="progress-card" id="progressCard" aria-live="polite" hidden>
@@ -308,6 +455,7 @@
         </div>
         <div class="results-actions">
           <button type="button" class="btn ghost small" id="clearBtn" hidden><svg class="icon"><use href="#i-trash"/></svg> Clear</button>
+          <button type="button" class="btn outline small" id="emailSelectedBtn" hidden><svg class="icon"><use href="#i-mail"/></svg> <span id="emailSelectedLabel">Send email</span> <span class="btn-count" id="emailSelectedCount" hidden>0</span></button>
           <button type="button" class="btn outline small" id="exportCsvBtn" hidden><svg class="icon"><use href="#i-download"/></svg> CSV</button>
           <button type="button" class="btn primary small" id="exportXlsxBtn" hidden><svg class="icon"><use href="#i-sheet"/></svg> <span id="exportXlsxLabel">Export Excel</span> <span class="btn-count" id="exportCount">0</span></button>
         </div>
@@ -423,6 +571,7 @@
           <div class="help-step"><span>2</span><div><b>MapLead reads the real listings</b><p>In Maps mode a tab opens and each public listing is checked for name, category, phone, website, address, rating and description. Keep that tab open; it closes automatically when done.</p></div></div>
           <div class="help-step"><span>3</span><div><b>Websites are enriched</b><p>If a business has a website, MapLead reads its public homepage and contact/about pages to find emails, a logo, a company description and social profiles.</p></div></div>
           <div class="help-step"><span>4</span><div><b>Export a polished Excel file</b><p>The .xlsx includes a styled Leads sheet with embedded logos, clickable links, filters, frozen headers and a Summary sheet. CSV is also available.</p></div></div>
+          <div class="help-step"><span>5</span><div><b>Email selected leads</b><p>Set up your sender account in the <i>Set up email sending</i> card, then tick leads in Results and click <i>Send email</i>. Use placeholders like <i>{name}</i>, <i>{website}</i> and <i>{phone}</i> for personalised messages.</p></div></div>
         </div>
 
         <div class="help-grid">
@@ -454,6 +603,62 @@
       </div>
       <div class="modal-actions">
         <button type="button" class="btn primary" data-close-dialog>Got it</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="emailDialog" class="modal email-modal" aria-labelledby="emailDialogTitle">
+    <div class="modal-card wide email-compose-card">
+      <div class="modal-head">
+        <div>
+          <div class="section-kicker">Send email</div>
+          <h2 id="emailDialogTitle">Email selected leads</h2>
+        </div>
+        <button type="button" class="icon-btn" id="emailDialogClose" aria-label="Close email composer"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="email-setup-warning" id="emailSetupWarning" hidden>
+        <svg class="icon"><use href="#i-alert"/></svg>
+        <div>
+          <b>Email sending is not ready yet.</b>
+          <p id="emailSetupWarningText"></p>
+        </div>
+        <button type="button" class="btn outline small" id="emailOpenSettingsBtn">Open email settings</button>
+      </div>
+      <div class="modal-scroll">
+        <div class="compose-grid">
+          <div class="compose-main">
+            <div class="field">
+              <label for="composeSubject">Subject</label>
+              <div class="input-wrap">
+                <input id="composeSubject" type="text" maxlength="200" autocomplete="off" placeholder="Quick question for {name}">
+              </div>
+            </div>
+            <div class="field">
+              <label for="composeBody">Message</label>
+              <textarea id="composeBody" class="compose-body-input" rows="11" maxlength="10000" spellcheck="true"></textarea>
+              <div class="field-hint">Placeholders like <code>{name}</code>, <code>{website}</code> and <code>{phone}</code> are replaced separately for every lead. Sending from <b id="composeFrom">—</b> · <span id="composeProvider">—</span></div>
+            </div>
+          </div>
+          <aside class="compose-side" aria-label="Recipients">
+            <div class="compose-side-head">
+              <span>Recipients</span>
+              <span class="compose-count" id="composeRecipientCount">0</span>
+            </div>
+            <div class="compose-recipients" id="composeRecipients"></div>
+            <p class="compose-side-hint" id="composeSideHint">One separate email is sent to each checked lead using its primary email address.</p>
+          </aside>
+        </div>
+        <div class="compose-progress" id="composeProgress" hidden>
+          <div class="progress-track"><div class="progress-fill" id="composeProgressFill"></div></div>
+          <div class="progress-meta">
+            <span id="composeProgressText"></span>
+            <strong id="composeProgressCounts"></strong>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn outline" id="composeCancelBtn">Cancel</button>
+        <button type="button" class="btn primary" id="composeSendBtn"><svg class="icon"><use href="#i-send"/></svg> <span id="composeSendLabel">Send emails</span></button>
       </div>
     </div>
   </dialog>
